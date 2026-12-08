@@ -91,6 +91,49 @@ services:
       <<: [*env, *worker-env]
       WORKER_NAME: worker-2
 
+  # ---- harness (docker compose --profile harness ...; see make verify) ----
+
+  # Mock partner endpoints: healthy, slow, flapping, rate-limited, failing.
+  partner:
+    profiles: ["harness"]
+    image: headway-harness:partner
+    build: ./harness
+    command: ["partner", "-addr", ":9000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    restart: unless-stopped
+
+  # Scenario runner. It drives the stack through the Docker socket for the rolling deploy
+  # and chaos scenarios, using this compose file (mounted read-only at /work).
+  harness:
+    profiles: ["harness"]
+    image: headway-harness:runner
+    build: ./harness
+    depends_on:
+      partner:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      worker-1:
+        condition: service_healthy
+      worker-2:
+        condition: service_healthy
+    environment:
+      HEADWAY_API: http://api:8080
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-token}
+      PARTNER_URL: http://partner:9000
+      OPS_URLS: http://api:8080,http://worker-1:8080,http://worker-2:8080
+      COMPOSE: docker compose -f /work/docker-compose.yml
+      SCORECARD_JSON: /out/scorecard.json
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/work:ro
+      - ./harness/out:/out
+    command: ["run", "all"]
+
   # Throwaway database for integration tests (make test-integration). Not started by default.
   postgres-test:
     image: postgres:17-alpine

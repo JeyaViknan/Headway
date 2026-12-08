@@ -2,7 +2,7 @@ SHELL := /bin/bash
 COMPOSE ?= docker compose
 TEST_DATABASE_URL ?= postgres://headway:headway@localhost:15432/headway_test?sslmode=disable
 
-.PHONY: help up down logs ps build lint test test-integration
+.PHONY: help up down logs ps build lint test test-integration verify verify-l1 verify-l2 verify-l3 chaos scenario
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -32,3 +32,23 @@ test: ## Unit tests (integration tests skip without a database)
 test-integration: ## All tests against a throwaway Postgres
 	$(COMPOSE) --profile test up -d --wait postgres-test
 	HEADWAY_TEST_DATABASE_URL='$(TEST_DATABASE_URL)' go test -race -count=1 ./...
+
+HARNESS = $(COMPOSE) --profile harness run --rm --build harness run
+
+verify: up ## Run every scenario and print the scorecard
+	$(HARNESS) all
+
+verify-l1: up ## Level 1 scenarios only
+	$(HARNESS) level1
+
+verify-l2: up ## Level 2 scenarios only
+	$(HARNESS) level2
+
+verify-l3: up ## Level 3 scenarios only
+	$(HARNESS) level3
+
+chaos: up ## Failure-injection scenarios (kill -9, frozen worker, database restart)
+	$(HARNESS) chaos
+
+scenario: up ## One scenario: make scenario S=dlq-replay
+	$(HARNESS) $(S)
