@@ -90,7 +90,13 @@ type stop struct{}
 // All is every scenario in run order.
 var All []Scenario
 
-func register(s Scenario) { All = append(All, s) }
+// register adds a scenario, keeping All in level order (L1, L2, L3, then chaos) whatever
+// order the files' init functions run in.
+func register(s Scenario) {
+	rank := map[string]int{"L1": 0, "L2": 1, "L3": 2, "chaos": 3}
+	All = append(All, s)
+	sort.SliceStable(All, func(i, j int) bool { return rank[All[i].Level] < rank[All[j].Level] })
+}
 
 // Select resolves names ("all", "level1", "l2", "chaos" or scenario names).
 func Select(names []string) ([]Scenario, error) {
