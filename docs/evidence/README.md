@@ -53,6 +53,7 @@ It lists only `Makefile`, whose diff is the `demo-cve-gate` fix described below.
 | [ci.md](ci.md) | The GitHub Actions runs: green on the latest code, two blocked, with links |
 | [quickstart-run.txt](quickstart-run.txt) | The README quick start, run as written from a fresh clone of `80093e9` |
 | [why-example.md](why-example.md) | A real `GET /v1/tenants/{id}/why` answer, with the commands that produced it ([raw JSON](why-example.json)) |
+| [dashboard.png](dashboard.png) | The Grafana dashboard during a noisy-neighbour run on 9 Dec 2026, filtered to its two tenants |
 
 ## The run
 

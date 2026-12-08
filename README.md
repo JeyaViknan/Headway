@@ -240,6 +240,19 @@ throttled in the last minute, a pause that ends on its own, a live owner, a clos
 nothing parked. The full response and the commands that produced it:
 [docs/evidence/why-example.md](docs/evidence/why-example.md).
 
+### The dashboard
+
+A real capture of the Grafana dashboard that Compose provisions, taken during a noisy-neighbour
+run on 9 Dec 2026 (00:27 to 00:30 IST) and filtered to that run's two tenants:
+
+![Grafana dashboard during the noisy-neighbour scenario: tenant A's p95 accept-to-delivery at 1.95 minutes, tenant B's at 235 ms](docs/evidence/dashboard.png)
+
+Tenant A floods 100,000 events and its p95 from accept to delivery climbs to almost 2 minutes.
+Tenant B sends 10 events a second at the same time and ends the window at 235 ms (1.83 s at its
+worst, inside the 2 s limit). The lower panels are the causes `/why` looks for: no endpoint held
+back, no breaker open, no `Retry-After` pause and nothing parked, so A's delay is its own queue.
+That run passed 6 of 6 checks, with 200,300 of 200,300 deliveries arrived.
+
 ## CI blocks bad deploys
 
 Lint, race and integration tests, `govulncheck`, a Trivy scan of the image (fails on any fixable
