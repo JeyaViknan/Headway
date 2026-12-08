@@ -1,0 +1,8 @@
+/bin/
+/out/
+*.test
+*.out
+coverage.*
+.env
+/harness/out/
+.DS_Store

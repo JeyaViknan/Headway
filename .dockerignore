@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+planning
+docs
+harness
+deploy
+bin
+*.md
+.env
