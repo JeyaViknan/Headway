@@ -132,6 +132,7 @@ type Why struct {
 	} `json:"reasons"`
 	Endpoints []struct {
 		ID            string `json:"id"`
+		Owner         string `json:"owner"`
 		LeaseValid    bool   `json:"lease_valid"`
 		DueEvents     int64  `json:"due_events"`
 		BackoffEvents int64  `json:"backing_off_events"`

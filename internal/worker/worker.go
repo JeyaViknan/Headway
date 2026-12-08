@@ -90,9 +90,11 @@ func (w *Worker) Run(life context.Context, stop <-chan struct{}) {
 
 	sendCtx, cancelSend := context.WithCancel(life)
 	defer cancelSend()
+	snd := newSender(w.version, cfg.AllowPrivate, cfg.DefaultPause, cfg.MaxPause)
+	snd.userAgent += " (" + w.ID + ")" // lets a partner tell which worker sent a request
 	sch := &scheduler{
 		cfg: cfg, log: w.log, pool: w.pool, workerID: w.ID,
-		send: newSender(w.version, cfg.AllowPrivate, cfg.DefaultPause, cfg.MaxPause),
+		send: snd,
 		now:  time.Now, rand: mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64())),
 		bg: life, sendCtx: sendCtx, cancelSend: cancelSend, quit: make(chan struct{}),
 		eps: map[string]*endpoint{}, tenants: map[string]*tenantState{}, drr: newDRR(),

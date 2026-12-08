@@ -61,6 +61,7 @@ type Receipt struct {
 	SigVersions []string  `json:"sig_versions"`
 	SigMatched  []string  `json:"sig_matched"` // which of the partner's secrets matched, by index ("s0", "s1")
 	Aborted     bool      `json:"aborted,omitempty"`
+	Sender      string    `json:"sender,omitempty"` // the User-Agent: which worker sent it
 }
 
 type endpoint struct {
@@ -142,7 +143,7 @@ func (s *Server) deliver(w http.ResponseWriter, r *http.Request) {
 	h := r.Header
 	rc := Receipt{
 		Endpoint: id, DeliveryID: h.Get("X-Delivery-Id"), EventID: h.Get("X-Event-Id"), Tenant: h.Get("X-Tenant-Id"),
-		Key: h.Get("X-Partition-Key"), Type: h.Get("X-Event-Type"), Arrived: arrived,
+		Key: h.Get("X-Partition-Key"), Type: h.Get("X-Event-Type"), Arrived: arrived, Sender: h.Get("User-Agent"),
 	}
 	rc.Seq, _ = strconv.ParseInt(h.Get("X-Sequence"), 10, 64)
 	rc.Attempt, _ = strconv.Atoi(h.Get("X-Attempt"))
