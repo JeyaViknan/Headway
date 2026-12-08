@@ -25,6 +25,7 @@ type reason struct {
 
 type endpointWhy struct {
 	ID              string     `json:"id"`
+	Enabled         bool       `json:"enabled"`
 	Owner           *string    `json:"owner"`
 	LeaseValid      bool       `json:"lease_valid"`
 	PausedUntil     *time.Time `json:"paused_until,omitempty"`
@@ -97,7 +98,7 @@ func whyTenant(ctx context.Context, pool *pgxpool.Pool, tenant string) (*whyRepo
 	}
 
 	rows, err := pool.Query(ctx, `
-		SELECT e.id, l.owner, coalesce(l.expires_at > now(), false), e.paused_until, e.circuit_state, e.circuit_until,
+		SELECT e.id, e.enabled, l.owner, coalesce(l.expires_at > now(), false), e.paused_until, e.circuit_state, e.circuit_until,
 		       e.rate_per_sec, e.max_in_flight,
 		       count(*) FILTER (WHERE ln.state = 'ready' AND ln.ready_at <= now()),
 		       coalesce(sum(ln.next_seq - ln.head_seq) FILTER (WHERE ln.state = 'ready' AND ln.ready_at <= now()), 0),
@@ -111,7 +112,7 @@ func whyTenant(ctx context.Context, pool *pgxpool.Pool, tenant string) (*whyRepo
 		LEFT JOIN endpoint_leases l ON l.endpoint_id = e.id
 		LEFT JOIN lanes ln ON ln.endpoint_id = e.id AND ln.state <> 'idle'
 		WHERE e.tenant_id = $1
-		GROUP BY e.id, l.owner, l.expires_at
+		GROUP BY e.id, e.enabled, l.owner, l.expires_at
 		ORDER BY e.id`, tenant)
 	if err != nil {
 		return nil, err
@@ -119,7 +120,7 @@ func whyTenant(ctx context.Context, pool *pgxpool.Pool, tenant string) (*whyRepo
 	byID := map[string]*endpointWhy{}
 	for rows.Next() {
 		var e endpointWhy
-		if err := rows.Scan(&e.ID, &e.Owner, &e.LeaseValid, &e.PausedUntil, &e.Circuit, &e.CircuitUntil, &e.RatePerSec, &e.MaxInFlight,
+		if err := rows.Scan(&e.ID, &e.Enabled, &e.Owner, &e.LeaseValid, &e.PausedUntil, &e.Circuit, &e.CircuitUntil, &e.RatePerSec, &e.MaxInFlight,
 			&e.DueLanes, &e.DueEvents, &e.BackoffLanes, &e.BackoffEvents, &e.ParkedLanes, &e.ParkedEvents, &e.OldestDueSec, &e.LastError); err != nil {
 			return nil, err
 		}
@@ -180,10 +181,14 @@ func whyTenant(ctx context.Context, pool *pgxpool.Pool, tenant string) (*whyRepo
 		return nil, err
 	}
 
-	// Fair share: which tenants are competing for dispatch slots right now.
+	// Fair share: which tenants are competing for dispatch slots right now, i.e. have due
+	// work on an endpoint that can take it (enabled, not paused, circuit closed).
 	rows, err = pool.Query(ctx, `
 		SELECT t.id, t.weight FROM tenants t
-		WHERE EXISTS (SELECT 1 FROM lanes l WHERE l.tenant_id = t.id AND l.state = 'ready' AND l.ready_at <= now())`)
+		WHERE EXISTS (
+		    SELECT 1 FROM lanes l JOIN endpoints e ON e.id = l.endpoint_id
+		    WHERE l.tenant_id = t.id AND l.state = 'ready' AND l.ready_at <= now()
+		      AND e.enabled AND e.circuit_state = 'closed' AND (e.paused_until IS NULL OR e.paused_until <= now()))`)
 	if err != nil {
 		return nil, err
 	}
@@ -215,6 +220,13 @@ func diagnose(rep *whyReport, now time.Time) []reason {
 	var out []reason
 	for _, e := range rep.Endpoints {
 		held := e.DueEvents + e.BackoffEvents
+		if !e.Enabled {
+			if held+e.ParkedEvents > 0 {
+				out = append(out, reason{"endpoint_disabled", e.ID, held + e.ParkedEvents,
+					"the endpoint is disabled; its events are kept and are delivered in order once it is enabled again"})
+			}
+			continue
+		}
 		if e.Owner == nil || !e.LeaseValid {
 			if held > 0 {
 				out = append(out, reason{"no_owner", e.ID, held,
@@ -257,9 +269,14 @@ func diagnose(rep *whyReport, now time.Time) []reason {
 				fmt.Sprintf("delivering at the endpoint's configured rate limit (%.0f/s); %d events are queued behind it", e.RatePerSec, e.DueEvents)})
 		}
 	}
+	// Due work on endpoints that could take it now: anything else is already explained by
+	// the endpoint's own reason above.
 	var due int64
 	var oldest float64
 	for _, e := range rep.Endpoints {
+		if !e.Enabled || e.Circuit != "closed" || (e.PausedUntil != nil && e.PausedUntil.After(now)) {
+			continue
+		}
 		due += e.DueEvents
 		oldest = max(oldest, e.OldestDueSec)
 	}
