@@ -2,7 +2,7 @@ SHELL := /bin/bash
 COMPOSE ?= docker compose
 TEST_DATABASE_URL ?= postgres://headway:headway@localhost:15432/headway_test?sslmode=disable
 
-.PHONY: help up down logs ps build lint test test-integration verify verify-l1 verify-l2 verify-l3 chaos scenario
+.PHONY: help up down logs ps build lint test test-integration verify verify-l1 verify-l2 verify-l3 chaos scenario image scan demo-cve-gate
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -22,16 +22,19 @@ ps: ## Show service status
 build: ## Build the binary locally
 	go build -o bin/headway ./cmd/headway
 
-lint: ## gofmt + go vet
-	@out="$$(gofmt -l cmd internal)"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+lint: ## gofmt + go vet (service and harness)
+	@out="$$(gofmt -l cmd internal harness)"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 	go vet ./...
+	cd harness && go vet ./...
 
 test: ## Unit tests (integration tests skip without a database)
 	go test -race -count=1 ./...
+	cd harness && go test -race -count=1 ./...
 
 test-integration: ## All tests against a throwaway Postgres
 	$(COMPOSE) --profile test up -d --wait postgres-test
 	HEADWAY_TEST_DATABASE_URL='$(TEST_DATABASE_URL)' go test -race -count=1 ./...
+	cd harness && go test -race -count=1 ./...
 
 HARNESS = $(COMPOSE) --profile harness run --rm --build harness run
 
@@ -52,3 +55,23 @@ chaos: up ## Failure-injection scenarios (kill -9, frozen worker, database resta
 
 scenario: up ## One scenario: make scenario S=dlq-replay
 	$(HARNESS) $(S)
+
+# ---- supply chain ----
+
+TRIVY_IMAGE ?= aquasec/trivy:0.77.0
+TRIVY = docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v headway-trivy-cache:/root/.cache $(TRIVY_IMAGE)
+SCAN = $(TRIVY) image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+
+image: ## Build the service image as headway:local
+	docker build -t headway:local .
+
+scan: image ## The CI gate: fail on any fixable CRITICAL CVE in the image
+	$(SCAN) headway:local
+
+demo-cve-gate: image ## Watch the gate block an image built on a base with known critical CVEs
+	@echo "==> same service, built on alpine:3.14.0 (2021, known critical CVEs)"
+	docker build -q --build-arg RUNTIME_BASE=alpine:3.14.0 -t headway:cve-demo .
+	@if $(SCAN) headway:cve-demo; then echo "==> the gate did not block: this is a bug"; exit 1; \
+	 else echo "==> BLOCKED: the scan failed, so CI skips the deploy job for this commit"; fi
+	@echo "==> the real image, on distroless static"
+	$(SCAN) headway:local && echo "==> PASSED: no fixable critical CVEs, deploy may proceed"
