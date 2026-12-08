@@ -78,6 +78,8 @@ to this repository, and every `main` run since has deployed.
 
 ## Limits of this evidence
 
+- If Trivy cannot download its vulnerability database, the `image` job fails, so the deploy is
+  skipped: the gate fails closed.
 - GitHub keeps Actions logs and artifacts for a limited time. The green run's artifacts (the e2e
   scorecard and the SBOM) expire on 8 Mar 2027. The tables above record what the runs showed.
 - The image tag and digest (`sha256:e24747a3…2434`) were read from the deploy log. The package is

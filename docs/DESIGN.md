@@ -30,10 +30,10 @@ flowchart LR
     pg <-- "lease, poll ready lanes,<br/>fenced acks" --> w2["worker-2"]
     w1 -- "signed POST" --> partners([partner endpoints])
     w2 -- "signed POST" --> partners
-    prom[prometheus] -. scrape .-> api
-    prom -. scrape .-> w1
-    prom -. scrape .-> w2
-    graf[grafana] -.-> prom
+    api -. "/metrics" .-> prom[prometheus]
+    w1 -. "/metrics" .-> prom
+    w2 -. "/metrics" .-> prom
+    prom -.-> graf[grafana]
 ```
 
 One binary, three roles (`api`, `worker`, `migrate`). The API is stateless and a worker's state

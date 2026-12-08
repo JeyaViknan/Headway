@@ -1,0 +1,87 @@
+$ make lint
+go vet ./...
+cd harness && go vet ./...
+
+$ go test -race -count=1 -v ./...   (with HEADWAY_TEST_DATABASE_URL set, as make test-integration does)
+?   	github.com/jeyaviknan/headway/cmd/headway	[no test files]
+--- PASS: TestTenantKeysAreStoredHashed (0.16s)
+--- PASS: TestKeyRotationKeepsBothKeysSigningUntilRetired (0.52s)
+--- PASS: TestEndpointValidationAndOwnership (0.12s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/admin	2.761s
+--- PASS: TestDiagnoseRanksTheCauseNotTheCompetition (0.00s)
+--- PASS: TestAPIFlow (0.21s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/api	1.672s
+?   	github.com/jeyaviknan/headway/internal/config	[no test files]
+--- PASS: TestMigrateIsIdempotent (0.19s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/db	1.613s
+?   	github.com/jeyaviknan/headway/internal/db/dbtest	[no test files]
+--- PASS: TestAcceptFansOutWithDenseSeqPerLane (0.16s)
+--- PASS: TestAcceptIsIdempotent (0.11s)
+--- PASS: TestAcceptRejectsInvalidEvents (0.00s)
+--- PASS: TestConcurrentAcceptsAgreeOnOrderAcrossEndpoints (0.67s)
+--- PASS: TestAcceptRacingWithDeliveryLosesNothing (1.08s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/ingest	3.456s
+--- PASS: TestFailingHeadBlocksOnlyItsOwnKey (0.13s)
+--- PASS: TestThrottledLeavesLaneUntouched (0.12s)
+--- PASS: TestParkedLaneHoldsLaterArrivalsAndReplaysInOrder (0.12s)
+--- PASS: TestReplaySelectedLanesOnly (0.15s)
+--- PASS: TestStaleOwnerCannotCommit (0.11s)
+--- PASS: TestDuplicateAckIsIgnored (0.12s)
+--- PASS: TestEndpointsWithWorkAndBackoff (0.52s)
+--- PASS: TestCommitPersistsEndpointState (0.08s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/lanes	2.755s
+?   	github.com/jeyaviknan/headway/internal/ops	[no test files]
+--- PASS: TestSignMatchesTheDocumentedScheme (0.00s)
+--- PASS: TestBothKeysSignDuringRotation (0.00s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/signing	1.352s
+--- PASS: TestAssignCoversEveryEndpointExactlyOnce (0.00s)
+--- PASS: TestBackoffIsBoundedFullJitter (0.00s)
+--- PASS: TestDRRSharesByWeight (0.00s)
+--- PASS: TestDRRNewTenantServedWithinOneRound (0.00s)
+--- PASS: TestDRRSkipsIneligibleAndForgetsCredit (0.00s)
+--- PASS: TestDRRPropertyNoStarvation (0.11s)
+--- PASS: TestDRRRemove (0.00s)
+--- PASS: TestTokenBucketStartsEmptyAndRefills (0.00s)
+--- PASS: TestRetryAfterPausesTheEndpoint (0.00s)
+--- PASS: TestBreakerOpensProbesAndCloses (0.00s)
+--- PASS: TestBreakerFailedProbeReopens (0.00s)
+--- PASS: TestBreakerWindowSlides (0.00s)
+--- PASS: TestLateAnswersDoNotMoveAnOpenCircuit (0.00s)
+--- PASS: TestRestoreHonoursThePreviousOwner (0.00s)
+--- PASS: TestTokenBucketPropertyNeverExceedsRate (0.95s)
+--- PASS: TestSendSignsAndDescribesTheDelivery (0.00s)
+--- PASS: TestSendClassifiesResponses (0.01s)
+--- PASS: TestRetryAfterHTTPDate (0.00s)
+--- PASS: TestSendTimeoutAndConnectionErrorsCountAsFailures (5.00s)
+--- PASS: TestPrivateAddressesAreBlockedByDefault (0.00s)
+--- PASS: TestTwoWorkersDeliverEverythingInOrder (2.13s)
+--- PASS: TestFailingHeadHoldsOnlyItsKey (0.50s)
+--- PASS: TestExhaustedAttemptsParkTheLane (0.21s)
+--- PASS: TestDrainHandsOverWithoutLoss (6.74s)
+--- PASS: TestStolenLeaseStopsTheOldOwner (4.52s)
+--- PASS: TestWeightedShareUnderContention (8.07s)
+PASS
+ok  	github.com/jeyaviknan/headway/internal/worker	29.730s
+
+$ cd harness && go test -race -count=1 -v ./...
+?   	github.com/jeyaviknan/headway/harness/api	[no test files]
+--- PASS: TestInOrderWithRetriesAndLateDuplicatePasses (0.00s)
+--- PASS: TestCatchesSendingBeforePredecessorDelivered (0.00s)
+--- PASS: TestCatchesLossAndAcceptsDLQSuffix (0.00s)
+--- PASS: TestCatchesReusedDeliveryIDAndBadSignature (0.00s)
+--- PASS: TestRetryAfter (0.00s)
+--- PASS: TestBreaker (0.00s)
+--- PASS: TestLifecycle (0.00s)
+--- PASS: TestLatencyAndCount (0.00s)
+PASS
+ok  	github.com/jeyaviknan/headway/harness/check	1.406s
+?   	github.com/jeyaviknan/headway/harness/cmd/harness	[no test files]
+?   	github.com/jeyaviknan/headway/harness/load	[no test files]
+?   	github.com/jeyaviknan/headway/harness/partner	[no test files]
+?   	github.com/jeyaviknan/headway/harness/scenario	[no test files]

@@ -1,0 +1,723 @@
+[
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "health api/healthz",
+    "pass": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "health api/readyz",
+    "pass": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "metrics api",
+    "pass": true,
+    "detail": "HTTP 200, 11934 bytes of Prometheus metrics"
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "health worker-1/healthz",
+    "pass": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "health worker-1/readyz",
+    "pass": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "metrics worker-1",
+    "pass": true,
+    "detail": "HTTP 200, 11711 bytes of Prometheus metrics"
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "health worker-2/healthz",
+    "pass": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "health worker-2/readyz",
+    "pass": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "metrics worker-2",
+    "pass": true,
+    "detail": "HTTP 200, 11606 bytes of Prometheus metrics"
+  },
+  {
+    "level": "L1",
+    "scenario": "health",
+    "check": "endpoints spread over workers",
+    "pass": true,
+    "detail": "2 of 2 workers hold endpoint leases"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "no loss",
+    "pass": true,
+    "detail": "4 deliveries expected, 4 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "paid retried",
+    "pass": true,
+    "detail": "order 42 paid answered 500 3 times, then 200"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "shipped held for paid",
+    "pass": true,
+    "detail": "order 42 shipped arrived 2ms after paid was accepted"
+  },
+  {
+    "level": "L1",
+    "scenario": "per-key-order",
+    "check": "other keys not blocked",
+    "pass": true,
+    "detail": "order 43 was fully delivered 991ms before order 42 paid finally succeeded"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "paid and shipped parked together",
+    "pass": true,
+    "detail": "DLQ holds o42 seqs [1,3): paid and everything after it"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "N = 8 attempts",
+    "pass": true,
+    "detail": "order 42 paid was attempted 8 times before parking"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "shipped never sent ahead",
+    "pass": true,
+    "detail": "order 42 shipped was sent 0 times while paid was failing"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "retries back off with jitter",
+    "pass": true,
+    "detail": "gaps between attempts: 100ms, 400ms, 1s, 1.4s, 30s, 30s, 30s (first four within their full-jitter bounds 250ms, 500ms, 1s, 2s; later ones include the breaker's 30 s cool-down)"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "later events join the DLQ",
+    "pass": true,
+    "detail": "after another event for order 42, the DLQ holds seqs [1,4)"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "no loss",
+    "pass": true,
+    "detail": "4 deliveries expected, 4 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L1",
+    "scenario": "dlq-replay",
+    "check": "replay preserves order",
+    "pass": true,
+    "detail": "order 42 delivered after replay: paid → shipped → delivered"
+  },
+  {
+    "level": "L1",
+    "scenario": "mixed-partners",
+    "check": "no loss",
+    "pass": true,
+    "detail": "3020 deliveries expected, 3020 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L1",
+    "scenario": "mixed-partners",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L1",
+    "scenario": "mixed-partners",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L1",
+    "scenario": "mixed-partners",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L1",
+    "scenario": "mixed-partners",
+    "check": "order lifecycle never regresses",
+    "pass": true,
+    "detail": "0 times a partner saw an order step backwards []"
+  },
+  {
+    "level": "L1",
+    "scenario": "mixed-partners",
+    "check": "Retry-After honoured",
+    "pass": true,
+    "detail": "0 requests inside Retry-After windows"
+  },
+  {
+    "level": "L2",
+    "scenario": "noisy-neighbour",
+    "check": "A's backlog was real",
+    "pass": true,
+    "detail": "tenant A had 25488 undelivered events when B started and 126988 when B finished"
+  },
+  {
+    "level": "L2",
+    "scenario": "noisy-neighbour",
+    "check": "B p95 under 2 s",
+    "pass": true,
+    "detail": "tenant B: 300 deliveries, p50 99ms, p95 174ms, p99 301ms (sent over 31s while A was backlogged)"
+  },
+  {
+    "level": "L2",
+    "scenario": "noisy-neighbour",
+    "check": "no loss",
+    "pass": true,
+    "detail": "200300 deliveries expected, 200300 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L2",
+    "scenario": "noisy-neighbour",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L2",
+    "scenario": "noisy-neighbour",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L2",
+    "scenario": "noisy-neighbour",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L2",
+    "scenario": "weights",
+    "check": "3:1 within 10%",
+    "pass": true,
+    "detail": "over 1m25s with both backlogged: A (weight 3) 64360, B (weight 1) 21453 deliveries, ratio 3.00"
+  },
+  {
+    "level": "L2",
+    "scenario": "weights",
+    "check": "every minute within 10%",
+    "pass": true,
+    "detail": "3 one-minute windows (sliding by 10 s); worst deviation from 3:1 was 0.0%"
+  },
+  {
+    "level": "L2",
+    "scenario": "weights",
+    "check": "no loss",
+    "pass": true,
+    "detail": "144000 deliveries expected, 144000 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L2",
+    "scenario": "weights",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L2",
+    "scenario": "weights",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L2",
+    "scenario": "weights",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "why names the cause",
+    "pass": true,
+    "detail": "Mainly partner rate limited at r1208152916-ra-limited (85 events): the partner answered 429; honouring Retry-After until 2026-12-08T15:36:33Z (25s from now). Also: backlog."
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "no requests during Retry-After",
+    "pass": true,
+    "detail": "0 requests to the throttled endpoint inside a 30 s Retry-After window []"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "resumes after the pause",
+    "pass": true,
+    "detail": "next request to the throttled endpoint came 29.982s after the 429"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "same tenant's other endpoint unaffected",
+    "pass": true,
+    "detail": "450 deliveries to the tenant's other endpoint during the pause, p95 103ms (n=450)"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "no loss",
+    "pass": true,
+    "detail": "1000 deliveries expected, 1000 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L2",
+    "scenario": "retry-after",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "why names the cause",
+    "pass": true,
+    "detail": "Mainly circuit open at r1208152916-cb-flapping (464 events): the circuit breaker is open after repeated failures; one probe will be sent at 2026-12-08T15:37:08Z; last error: HTTP 500."
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "opens at the threshold",
+    "pass": true,
+    "detail": "circuit opened 3 time(s); first at 2026-12-08T15:36:38.627206043Z"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "silent while open, one probe",
+    "pass": true,
+    "detail": "3 probes, 0 requests the breaker should have blocked []"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "closes on recovery",
+    "pass": true,
+    "detail": "circuit closed 3 time(s) after successful probes (partner recovered at 15:37:53)"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "other endpoints unaffected",
+    "pass": true,
+    "detail": "healthy endpoint of the same tenant: 800 deliveries, p95 81ms, 0 failures"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "no loss",
+    "pass": true,
+    "detail": "1600 deliveries expected, 1600 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L2",
+    "scenario": "circuit-breaker",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "rollout completed",
+    "pass": true,
+    "detail": "deploy/rollout.sh v2 took 19s "
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "rollout happened mid-traffic",
+    "pass": true,
+    "detail": "traffic ran from before 15:38:31 to after 15:38:50"
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "no loss",
+    "pass": true,
+    "detail": "22500 deliveries expected, 22500 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L2",
+    "scenario": "rolling-deploy",
+    "check": "new version running",
+    "pass": true,
+    "detail": "3 of 3 processes report version v2"
+  },
+  {
+    "level": "L3",
+    "scenario": "key-rotation",
+    "check": "no loss",
+    "pass": true,
+    "detail": "1200 deliveries expected, 1200 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "L3",
+    "scenario": "key-rotation",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "L3",
+    "scenario": "key-rotation",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "L3",
+    "scenario": "key-rotation",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "L3",
+    "scenario": "key-rotation",
+    "check": "both signatures during rotation",
+    "pass": true,
+    "detail": "before rotation 237 requests signed v1; during rotation 390 signed v1 and v2; after retiring v1 393 signed v2 only; 0 unexpected"
+  },
+  {
+    "level": "L3",
+    "scenario": "key-rotation",
+    "check": "partner switches secrets without downtime",
+    "pass": true,
+    "detail": "while it still knew only the old secret: 240 verified, 0 failed; after switching to the new one at 15:39:36: 240 verified, 0 failed"
+  },
+  {
+    "level": "L3",
+    "scenario": "why-slow",
+    "check": "why: limited",
+    "pass": true,
+    "detail": "top reason \"partner_rate_limited\" (want \"partner_rate_limited\"): Mainly partner rate limited at r1208152916-why-limited-ep (55 events): the partner answered 429; honouring Retry-After until 2026-12-08T15:41:02Z (60s from now)."
+  },
+  {
+    "level": "L3",
+    "scenario": "why-slow",
+    "check": "why: broken",
+    "pass": true,
+    "detail": "top reason \"circuit_open\" (want \"circuit_open\"): Mainly circuit open at r1208152916-why-broken-ep (60 events): the circuit breaker is open after repeated failures; one probe will be sent at 2026-12-08T15:40:31Z; last error: HTTP 503."
+  },
+  {
+    "level": "L3",
+    "scenario": "why-slow",
+    "check": "why: parked",
+    "pass": true,
+    "detail": "top reason \"dlq\" (want \"dlq\"): Mainly dlq at r1208152916-why-parked-ep (3 events): 1 keys are parked in the DLQ after exhausting retries (3 events, in order); they wait for a replay (POST /v1/dlq/replay)."
+  },
+  {
+    "level": "L3",
+    "scenario": "why-slow",
+    "check": "why: healthy tenant",
+    "pass": true,
+    "detail": "Not slow: nothing is queued; p95 accept-to-delivery over the last 5 minutes is 166 ms."
+  },
+  {
+    "level": "L3",
+    "scenario": "dashboard",
+    "check": "prometheus scrapes every process",
+    "pass": true,
+    "detail": "3 of 3 targets up"
+  },
+  {
+    "level": "L3",
+    "scenario": "dashboard",
+    "check": "per-tenant latency series",
+    "pass": true,
+    "detail": "p95 accept-to-delivery is available for 18 tenants, including r1208152916-dash-t"
+  },
+  {
+    "level": "L3",
+    "scenario": "dashboard",
+    "check": "alert rules loaded",
+    "pass": true,
+    "detail": "6 alert rules loaded"
+  },
+  {
+    "level": "L3",
+    "scenario": "dashboard",
+    "check": "grafana dashboard provisioned",
+    "pass": true,
+    "detail": "\"Headway: tenants, latency and why\" with 24 panels at http://localhost:13000/d/headway (port 13000 on the host)"
+  },
+  {
+    "level": "L3",
+    "scenario": "dashboard",
+    "check": "grafana reads prometheus",
+    "pass": true,
+    "detail": "Grafana's Prometheus datasource answered the latency query: success"
+  },
+  {
+    "level": "chaos",
+    "scenario": "kill-worker",
+    "check": "survivor takes over",
+    "pass": true,
+    "detail": "3 endpoints owned by worker-2-7a91f1 10.1s after the kill (lease 10s: takeover is bounded by lease expiry, not by a timeout of the dead process)"
+  },
+  {
+    "level": "chaos",
+    "scenario": "kill-worker",
+    "check": "no loss",
+    "pass": true,
+    "detail": "18000 deliveries expected, 18000 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "chaos",
+    "scenario": "kill-worker",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "chaos",
+    "scenario": "kill-worker",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "chaos",
+    "scenario": "kill-worker",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "chaos",
+    "scenario": "kill-worker",
+    "check": "restarted worker rejoins",
+    "pass": true,
+    "detail": "endpoints shared across 2 workers after the restart: [worker-1-0d9874 worker-2-7a91f1]"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "survivor takes over from the frozen worker",
+    "pass": true,
+    "detail": "worker-2-7a91f1 owned all 3 endpoints 10.3s after the freeze"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "no loss",
+    "pass": true,
+    "detail": "14400 deliveries expected, 14400 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "24 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "zombie sends nothing on a stale lease",
+    "pass": true,
+    "detail": "0 requests sent by the woken worker before it re-acquired a lease; its first request to them came 670ms after waking, under a new lease"
+  },
+  {
+    "level": "chaos",
+    "scenario": "zombie-worker",
+    "check": "zombie's results are fenced",
+    "pass": true,
+    "detail": "the woken worker found 26 lease(s) taken over and dropped what it had in flight (results it read after waking were not recorded; 24 duplicates, all with their original delivery id)"
+  },
+  {
+    "level": "chaos",
+    "scenario": "postgres-restart",
+    "check": "API ready again",
+    "pass": true,
+    "detail": "API /readyz back 8.3s after the crash (300ms after Postgres was started again)"
+  },
+  {
+    "level": "chaos",
+    "scenario": "postgres-restart",
+    "check": "no loss",
+    "pass": true,
+    "detail": "12000 deliveries expected, 12000 delivered, 0 held in DLQ, 0 lost"
+  },
+  {
+    "level": "chaos",
+    "scenario": "postgres-restart",
+    "check": "per-key order",
+    "pass": true,
+    "detail": "0 requests sent before their predecessor was delivered"
+  },
+  {
+    "level": "chaos",
+    "scenario": "postgres-restart",
+    "check": "duplicates keep their delivery id",
+    "pass": true,
+    "detail": "0 duplicates (same delivery id), 0 with a mismatched id"
+  },
+  {
+    "level": "chaos",
+    "scenario": "postgres-restart",
+    "check": "signatures verify",
+    "pass": true,
+    "detail": "0 requests failed the partner's HMAC check"
+  },
+  {
+    "level": "chaos",
+    "scenario": "postgres-restart",
+    "check": "delivery resumes",
+    "pass": true,
+    "detail": "first delivery 1.2s after the API was ready again; 32 retried producer batches"
+  }
+]

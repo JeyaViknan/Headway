@@ -23,7 +23,7 @@ when that pipeline is a plain queue:
 
 | The problem | What Headway does | Measured in the latest full run |
 |---|---|---|
-| One tenant's backlog delays everyone | Weighted fair scheduling across tenants | Tenant B's p95 stayed at **211 ms** while tenant A flooded 100,000 events |
+| One tenant's backlog delays everyone | Weighted fair scheduling across tenants | Tenant B's p95 stayed at **174 ms** while tenant A flooded 100,000 events |
 | Partners see "shipped" before "paid" | Strict order per key at every endpoint; a failing key blocks only itself | **0** out-of-order deliveries in the 12 scenarios that send traffic |
 | Deploys lose events | Workers drain and hand over at the exact offset | **0** lost in a rolling deploy, a `kill -9`, a frozen worker and a Postgres crash |
 
@@ -87,7 +87,7 @@ It ends with `L1 33/33 checks passed` and `RESULT: ALL CHECKS PASSED`.
 
 | Command | What it runs | Time on our machine |
 |---|---|---|
-| `make verify` | all 15 scenarios: Levels 1–3 and chaos; writes `harness/out/scorecard.json` | about 17 min |
+| `make verify` | all 15 scenarios: Levels 1–3 and chaos; writes `harness/out/scorecard.json` | 16 min |
 | `make verify-l2` / `make verify-l3` | one level | |
 | `make chaos` | `kill -9` of a worker, a frozen worker, a Postgres crash | |
 | `make scenario S=rolling-deploy` | any one scenario by name | |
@@ -105,10 +105,10 @@ flowchart LR
     pg <-- "lease, poll ready lanes,<br/>fenced acks" --> w2["worker-2"]
     w1 -- "signed POST" --> partners([partner endpoints])
     w2 -- "signed POST" --> partners
-    prom[prometheus] -. scrape .-> api
-    prom -. scrape .-> w1
-    prom -. scrape .-> w2
-    graf[grafana] -.-> prom
+    api -. "/metrics" .-> prom[prometheus]
+    w1 -. "/metrics" .-> prom
+    w2 -. "/metrics" .-> prom
+    prom -.-> graf[grafana]
 ```
 
 - **Lanes.** Order is kept per *lane*, one (endpoint, partition key) pair. A lane has one delivery
@@ -165,17 +165,17 @@ every signature verified. Per-check detail is in the [scorecard](docs/evidence/s
 
 | Scenario | What happened | Result |
 |---|---|---|
-| Noisy neighbour | Tenant A floods 100,000 events; its backlog grows from 54,297 to 123,982 while tenant B sends 300 | B's p95 **211 ms** (limit 2 s); 200,300 of 200,300 delivered |
-| Weights 3:1 | Both tenants backlogged for 1 min 26 s | 64,687 vs 21,559 deliveries: **3.00 : 1**; every sliding minute within 0.0% of 3:1 |
+| Noisy neighbour | Tenant A floods 100,000 events; its backlog grows from 25,488 to 126,988 while tenant B sends 300 | B's p95 **174 ms** (limit 2 s); 200,300 of 200,300 delivered |
+| Weights 3:1 | Both tenants backlogged for 1 min 25 s | 64,360 vs 21,453 deliveries: **3.00 : 1**; every sliding minute within 0.0% of 3:1 |
 | Mixed partners | Healthy, slow (10 s), flapping (40% errors) and rate-limited partners at once | 3,020 of 3,020 delivered, **0** out of order, **0** requests inside a Retry-After window |
-| Retry-After | A partner answers `429` with `Retry-After: 30` | **0** requests for 30 s; next request after 30.007 s; the tenant's other endpoint kept going (p95 94 ms) |
-| Circuit breaker | A partner fails 5 times in 10 s | Opened at the threshold, **0** requests while open (one probe per open period), closed on recovery; the tenant's healthy endpoint kept going (p95 98 ms) |
+| Retry-After | A partner answers `429` with `Retry-After: 30` | **0** requests inside the 30 s window; the next came 29.98 s after the 429 by the partner's clock ([note](docs/evidence/scorecard.md#notes-on-this-run)); the tenant's other endpoint kept going (p95 103 ms) |
+| Circuit breaker | A partner fails 5 times in 10 s | Opened at the threshold, **0** requests while open (one probe per open period), closed on recovery; the tenant's healthy endpoint kept going (p95 81 ms) |
 | DLQ and replay | `paid` fails 8 times; `shipped` and a later event are behind it | All three parked together; replay delivered paid → shipped → delivered |
-| Rolling deploy | `deploy/rollout.sh v2` replaces both workers and the API mid-traffic (17 s) | 22,500 of 22,500 delivered, **0** duplicates; 3 of 3 processes on v2 |
+| Rolling deploy | `deploy/rollout.sh v2` replaces both workers and the API mid-traffic (19 s) | 22,500 of 22,500 delivered, **0** duplicates; 3 of 3 processes on v2 |
 | Key rotation | Rotate under traffic; the partner switches secrets mid-stream | **0** failed verifications before and after the switch |
-| `kill -9` a worker | SIGKILL mid-traffic | Survivor took over in 10.3 s (lease 10 s); 18,000 of 18,000 delivered |
+| `kill -9` a worker | SIGKILL mid-traffic | Survivor took over in 10.1 s (lease 10 s); 18,000 of 18,000 delivered |
 | Frozen worker | `docker compose pause` past the lease, then wake it | **0** sends on the stale lease; 24 duplicates, all with their original IDs; 14,400 of 14,400 delivered |
-| Postgres crash | Kill Postgres mid-traffic, start it again | API ready 8.2 s after the crash; delivery resumed 1.2 s later; 12,000 of 12,000 delivered |
+| Postgres crash | Kill Postgres mid-traffic, start it again | API ready 8.3 s after the crash; delivery resumed 1.2 s later; 12,000 of 12,000 delivered |
 
 ## CI blocks bad deploys
 
@@ -241,7 +241,7 @@ Full reference, examples and delivery headers: [docs/api.md](docs/api.md).
 
 | Document | What's in it |
 |---|---|
-| [docs/DESIGN.md](docs/DESIGN.md) | The design (about 2.5 pages): the hard core, decisions, alternatives, guarantee, failure modes |
+| [docs/DESIGN.md](docs/DESIGN.md) | The design (about 1,400 words): the hard core, decisions, alternatives, guarantee, failure modes |
 | [docs/design-notes.md](docs/design-notes.md) | Mechanics: lanes, the scheduler, leases and handover, the gate, the DLQ, `/why`, configuration |
 | [docs/api.md](docs/api.md) | API reference and what a partner receives |
 | [docs/evidence/](docs/evidence/README.md) | Scorecard of the latest full run, raw results, CI runs |
