@@ -99,7 +99,7 @@ services:
     volumes:
       - ./deploy/prometheus:/etc/prometheus:ro
     ports:
-      - "${PROMETHEUS_PORT:-19090}:9090"
+      - "${HEADWAY_PROMETHEUS_PORT:-19090}:9090"
     restart: unless-stopped
 
   # Dashboard "Headway: tenants, latency and why", provisioned from deploy/grafana.
@@ -118,7 +118,7 @@ services:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "${GRAFANA_PORT:-13000}:3000"
+      - "${HEADWAY_GRAFANA_PORT:-13000}:3000"
     depends_on:
       - prometheus
     restart: unless-stopped
@@ -131,6 +131,9 @@ services:
     image: headway-harness:partner
     build: ./harness
     command: ["partner", "-addr", ":9000"]
+    # Published so you can look at what partners received: /control/receipts?prefix=<run id>
+    ports:
+      - "${HEADWAY_PARTNER_PORT:-18090}:9000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/healthz"]
       interval: 2s
