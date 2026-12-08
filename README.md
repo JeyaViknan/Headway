@@ -61,12 +61,17 @@ curl -s -X PUT $API/v1/endpoints/acme-erp -H "$ADMIN" -d '{"tenant_id":"acme","u
 curl -s -X PUT http://localhost:18090/control/endpoints/acme-erp -d '{"mode":"healthy","secrets":["whsec_quickstart"]}'
 curl -s -X POST $API/v1/events -H 'Authorization: Bearer hw_quickstart' -d '{"partition_key":"order-42","type":"order.paid","idempotency_key":"o42-paid","payload":{"total":1999}}'
 curl -s -X POST $API/v1/events -H 'Authorization: Bearer hw_quickstart' -d '{"partition_key":"order-42","type":"order.shipped","idempotency_key":"o42-shipped","payload":{"carrier":"dhl"}}'
-curl -s 'http://localhost:18090/control/receipts?prefix=acme-erp'
 ```
 
-The last command shows what the partner received: `order.paid` with `seq` 1, then
-`order.shipped` with `seq` 2, both `"status":200` and `"sig_valid":true`. Then ask why the tenant
-is (or isn't) slow, and open the dashboard at http://localhost:13000/d/headway:
+Delivery takes a fraction of a second. Then ask the partner what it received:
+
+```bash
+sleep 2; curl -s 'http://localhost:18090/control/receipts?prefix=acme-erp'
+```
+
+It shows `order.paid` with `seq` 1, then `order.shipped` with `seq` 2, both `"status":200` and
+`"sig_valid":true`. Then ask why the tenant is (or isn't) slow, and open the dashboard at
+http://localhost:13000/d/headway:
 
 ```bash
 curl -s http://localhost:18080/v1/tenants/acme/why -H 'Authorization: Bearer dev-admin-token'
