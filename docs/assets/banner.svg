@@ -1,58 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
   <title id="t">Headway</title>
-  <desc id="d">Multi-tenant event delivery: ordered per key, fair across tenants, zero loss across deploys.</desc>
+  <desc id="d">Multi-tenant event delivery: in order per key, fair across tenants, nothing lost across deploys.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0B1220"/>
-      <stop offset="1" stop-color="#14203A"/>
-    </linearGradient>
-    <linearGradient id="lane" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#1E2A44" stop-opacity="0"/>
-      <stop offset="1" stop-color="#2B3A5C"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#02062B"/>
+      <stop offset="0.09" stop-color="#03113E"/>
+      <stop offset="0.19" stop-color="#021D54"/>
+      <stop offset="0.28" stop-color="#022A6D"/>
+      <stop offset="0.37" stop-color="#00408E"/>
+      <stop offset="0.46" stop-color="#0258B0"/>
+      <stop offset="0.56" stop-color="#0577D2"/>
+      <stop offset="0.65" stop-color="#1798EA"/>
+      <stop offset="0.74" stop-color="#40B2F6"/>
+      <stop offset="0.83" stop-color="#72CBFE"/>
+      <stop offset="0.93" stop-color="#A6DEFC"/>
+      <stop offset="1" stop-color="#C5EAFD"/>
     </linearGradient>
   </defs>
-  <rect width="1280" height="300" rx="18" fill="url(#bg)"/>
+  <rect width="1280" height="420" rx="20" fill="url(#sky)"/>
 
-  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-    <text x="64" y="92" fill="#7DD3FC" font-size="15" font-weight="600" letter-spacing="3">MULTI-TENANT EVENT DELIVERY</text>
-    <text x="62" y="160" fill="#F8FAFC" font-size="68" font-weight="700" letter-spacing="-1">Headway</text>
-    <text x="64" y="206" fill="#CBD5E1" font-size="22">In order per key. Fair across tenants.</text>
-    <text x="64" y="238" fill="#CBD5E1" font-size="22">Nothing lost across deploys.</text>
+  <!-- the mark: a black tile, a white H, and a lane with one event waiting -->
+  <g transform="translate(172 118) scale(1.84)">
+    <rect width="100" height="100" rx="6.4" fill="#000"/>
+    <path fill="#fff" d="M25.2 23.6h17.6v14.7h14.4V23.6h17.6v43.9H57.2V51.4H42.8v16.1H25.2z"/>
+    <rect x="8" y="81.3" width="65.1" height="9.4" fill="#fff"/>
+    <rect x="82.6" y="81.3" width="9.4" height="9.4" fill="#fff"/>
   </g>
 
-  <!-- lanes: one (endpoint, key) each; one delivery in flight per lane -->
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#64748B">
-    <text x="690" y="104">order-42</text>
-    <text x="690" y="154">order-43</text>
-    <text x="690" y="204">order-44</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#fff">
+    <text x="406" y="136" font-size="15" font-weight="600" letter-spacing="3" fill-opacity="0.78">MULTI-TENANT EVENT DELIVERY</text>
+    <text x="400" y="224" font-size="92" font-weight="800" letter-spacing="-2">Headway</text>
+    <rect x="404" y="262" width="183" height="40" rx="8" fill="#000"/>
+    <rect x="420" y="278" width="8" height="8" fill="#fff"/>
+    <text x="438" y="288.5" font-size="18" font-weight="600" textLength="131" lengthAdjust="spacing">In order per key</text>
+    <rect x="599" y="262" width="211" height="40" rx="8" fill="#000"/>
+    <rect x="615" y="278" width="8" height="8" fill="#fff"/>
+    <text x="633" y="288.5" font-size="18" font-weight="600" textLength="159" lengthAdjust="spacing">Fair across tenants</text>
+    <rect x="822" y="262" width="285" height="40" rx="8" fill="#000"/>
+    <rect x="838" y="278" width="8" height="8" fill="#fff"/>
+    <text x="856" y="288.5" font-size="18" font-weight="600" textLength="233" lengthAdjust="spacing">Nothing lost across deploys</text>
   </g>
-  <g stroke="url(#lane)" stroke-width="2">
-    <line x1="770" y1="100" x2="1110" y2="100"/>
-    <line x1="770" y1="150" x2="1110" y2="150"/>
-    <line x1="770" y1="200" x2="1110" y2="200"/>
-  </g>
-
-  <!-- queued events (outline), head in flight (filled) -->
-  <g fill="none" stroke="#38BDF8" stroke-width="2">
-    <circle cx="930" cy="100" r="8"/>
-    <circle cx="980" cy="100" r="8"/>
-    <circle cx="980" cy="150" r="8"/>
-  </g>
-  <circle cx="1040" cy="100" r="9" fill="#38BDF8"/>
-  <circle cx="1040" cy="150" r="9" fill="#38BDF8"/>
-  <circle cx="1080" cy="100" r="3" fill="#38BDF8" opacity="0.6"/>
-  <circle cx="1080" cy="150" r="3" fill="#38BDF8" opacity="0.6"/>
-
-  <!-- a parked lane: its head and everything after it wait together -->
-  <g fill="none" stroke="#F59E0B" stroke-width="2">
-    <circle cx="930" cy="200" r="8"/>
-    <circle cx="980" cy="200" r="8"/>
-  </g>
-  <circle cx="1040" cy="200" r="9" fill="#F59E0B"/>
-  <text x="1018" y="232" fill="#F59E0B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">parked</text>
-
-  <!-- partner endpoint -->
-  <rect x="1124" y="76" width="96" height="148" rx="12" fill="#111A2E" stroke="#2B3A5C" stroke-width="2"/>
-  <text x="1172" y="146" fill="#94A3B8" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14">partner</text>
-  <text x="1172" y="166" fill="#64748B" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">endpoint</text>
 </svg>
