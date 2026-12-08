@@ -3,6 +3,7 @@ package scenario
 import (
 	"context"
 	"fmt"
+	"math"
 	"os/exec"
 	"strings"
 	"sync"
@@ -99,12 +100,14 @@ func weights(ctx context.Context, e *Env, t *T) {
 	ka, kb := e.tenant(ctx, t, ta, 3), e.tenant(ctx, t, tb, 1)
 	// Two endpoints per tenant, one on each worker, each allowed far more concurrency than
 	// a worker has slots: the workers' dispatch slots are the shared, contended resource.
+	// The partner takes 500 ms per request, so 2 workers x 256 slots deliver about 1,000
+	// events a second and both backlogs last well over a minute.
 	big := api.Endpoint{RatePerSec: 10000, Burst: 10000, MaxInFlight: 400}
 	var eps []string
 	for _, x := range []struct{ id, tenant string }{{"a1", ta}, {"a2", ta}, {"b1", tb}, {"b2", tb}} {
 		ep := big
 		ep.ID, ep.TenantID = e.id("weights", x.id), x.tenant
-		e.endpoint(ctx, t, ep, partner.Behaviour{Mode: "healthy", DelayMS: 25})
+		e.endpoint(ctx, t, ep, partner.Behaviour{Mode: "healthy", DelayMS: 500})
 		eps = append(eps, ep.ID)
 	}
 	// Both tenants load at the same pace; accepting is much faster than delivering, so
@@ -126,11 +129,14 @@ func weights(ctx context.Context, e *Env, t *T) {
 	}
 	wg.Wait()
 	t.Logf("both tenants loaded (%d events each) in %s", 3000*12, time.Since(start).Round(time.Second))
-	from := start.Add(10 * time.Second) // let the pipeline fill
+	from := time.Now() // both backlogged, pipeline full
+	if f := start.Add(10 * time.Second); f.After(from) {
+		from = f
+	}
 	var to time.Time
 	for {
 		time.Sleep(time.Second)
-		if backlog(ctx, e, ta) == 0 || backlog(ctx, e, tb) == 0 || time.Since(start) > 3*time.Minute {
+		if backlog(ctx, e, ta) == 0 || backlog(ctx, e, tb) == 0 || time.Since(start) > 4*time.Minute {
 			to = time.Now().Add(-2 * time.Second) // only count while both still had work
 			break
 		}
@@ -147,15 +153,23 @@ func weights(ctx context.Context, e *Env, t *T) {
 	if c[tb] > 0 {
 		ratio = float64(c[ta]) / float64(c[tb])
 	}
-	t.Check("3:1 within 10%", ratio >= 2.7 && ratio <= 3.3 && to.Sub(from) >= 20*time.Second,
+	t.Check("3:1 within 10%", ratio >= 2.7 && ratio <= 3.3 && to.Sub(from) >= time.Minute,
 		"over %s with both backlogged: A (weight 3) %d, B (weight 1) %d deliveries, ratio %.2f", to.Sub(from).Round(time.Second), c[ta], c[tb], ratio)
-	// Per-minute windows, as the requirement is phrased ("over any minute").
-	for w := from; w.Add(time.Minute).Before(to.Add(time.Second)); w = w.Add(time.Minute) {
+	// Sliding one-minute windows, as the requirement is phrased ("over any minute").
+	worst, minutes := 0.0, 0
+	for w := from; !w.Add(time.Minute).After(to); w = w.Add(10 * time.Second) {
 		cw := check.Count(rs, tenantOf, w, w.Add(time.Minute))
-		if cw[tb] > 0 {
-			t.Logf("minute from %s: A %d, B %d, ratio %.2f", w.Format("15:04:05"), cw[ta], cw[tb], float64(cw[ta])/float64(cw[tb]))
+		if cw[tb] == 0 {
+			continue
 		}
+		r := float64(cw[ta]) / float64(cw[tb])
+		minutes++
+		if d := math.Abs(r-3) / 3; d > worst {
+			worst = d
+		}
+		t.Logf("minute from %s: A %d, B %d, ratio %.2f", w.Format("15:04:05"), cw[ta], cw[tb], r)
 	}
+	t.Check("every minute within 10%", minutes > 0 && worst <= 0.10, "%d one-minute windows (sliding by 10 s); worst deviation from 3:1 was %.1f%%", minutes, 100*worst)
 	e.waitDrained(ctx, t, 4*time.Minute, ta, tb)
 	e.verify(ctx, t, led, e.Run+"-weights-", ta, tb)
 }
@@ -164,7 +178,7 @@ func retryAfter(ctx context.Context, e *Env, t *T) {
 	tn := e.id("ra", "t")
 	key := e.tenant(ctx, t, tn, 1)
 	limited, other := e.id("ra", "limited"), e.id("ra", "other")
-	e.endpoint(ctx, t, api.Endpoint{ID: limited, TenantID: tn}, partner.Behaviour{Mode: "ratelimit", Limit: 20, WindowMS: 1000, RetryAfterS: 30})
+	e.endpoint(ctx, t, api.Endpoint{ID: limited, TenantID: tn}, partner.Behaviour{Mode: "ratelimit", Limit: 5, WindowMS: 1000, RetryAfterS: 30})
 	e.endpoint(ctx, t, api.Endpoint{ID: other, TenantID: tn}, partner.Behaviour{Mode: "healthy", DelayMS: 5})
 	e.waitOwned(ctx, t, tn)
 
@@ -286,8 +300,10 @@ func rollingDeploy(ctx context.Context, e *Env, t *T) {
 	keys := map[string]string{}
 	for i, tn := range tenants {
 		keys[tn] = e.tenant(ctx, t, tn, 1+i%2)
+		// The 1.5 s partner keeps requests in flight through every drain; it gets more
+		// concurrency so its backlog clears in about a minute (64 / 1.5 s = 42 a second).
 		for j, delay := range []int{10, 30, 1500} {
-			e.endpoint(ctx, t, api.Endpoint{ID: fmt.Sprintf("%s-e%d", tn, j), TenantID: tn, MaxInFlight: 16}, partner.Behaviour{Mode: "healthy", DelayMS: delay})
+			e.endpoint(ctx, t, api.Endpoint{ID: fmt.Sprintf("%s-e%d", tn, j), TenantID: tn, MaxInFlight: 16 + 48*(j/2)}, partner.Behaviour{Mode: "healthy", DelayMS: delay})
 		}
 	}
 	e.waitOwned(ctx, t, tenants...)
@@ -300,7 +316,7 @@ func rollingDeploy(ctx context.Context, e *Env, t *T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			st, err := load.Run(trafficCtx, e.API, load.Plan{Tenant: tn, APIKey: keys[tn], Run: e.Run, KeyPrefix: "o", Orders: 200, Events: 25, Rate: 50, Batch: 10}, led)
+			st, err := load.Run(trafficCtx, e.API, load.Plan{Tenant: tn, APIKey: keys[tn], Run: e.Run, KeyPrefix: "o", Orders: 100, Events: 25, Rate: 50, Batch: 10}, led)
 			if err != nil {
 				t.Check("traffic", false, "%v", err)
 			}
