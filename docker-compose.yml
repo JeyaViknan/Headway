@@ -91,6 +91,38 @@ services:
       <<: [*env, *worker-env]
       WORKER_NAME: worker-2
 
+  # ---- observability ----
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d", "--web.enable-lifecycle"]
+    volumes:
+      - ./deploy/prometheus:/etc/prometheus:ro
+    ports:
+      - "${PROMETHEUS_PORT:-19090}:9090"
+    restart: unless-stopped
+
+  # Dashboard "Headway: tenants, latency and why", provisioned from deploy/grafana.
+  # Anonymous viewers are allowed so the dashboard opens without a login.
+  grafana:
+    image: grafana/grafana:11.5.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/headway.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-13000}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
   # ---- harness (docker compose --profile harness ...; see make verify) ----
 
   # Mock partner endpoints: healthy, slow, flapping, rate-limited, failing.
@@ -126,6 +158,8 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-token}
       PARTNER_URL: http://partner:9000
       OPS_URLS: http://api:8080,http://worker-1:8080,http://worker-2:8080
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: http://grafana:3000
       COMPOSE: docker compose -f /work/docker-compose.yml
       SCORECARD_JSON: /out/scorecard.json
     volumes:

@@ -1,0 +1,41 @@
+# Alerts an on-call engineer would want. They are evaluated by Prometheus; routing them
+# (Alertmanager, paging) is outside this demo stack.
+groups:
+  - name: headway
+    rules:
+      - alert: TenantDeliveryLatencyHigh
+        expr: histogram_quantile(0.95, sum by (tenant, le) (rate(headway_delivery_latency_seconds_bucket[2m]))) > 2
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "Tenant {{ $labels.tenant }}: p95 accept-to-delivery is {{ $value | humanizeDuration }}"
+          runbook: "GET /v1/tenants/{{ $labels.tenant }}/why names the cause (rate limit, open circuit, DLQ, fair share, slow partner, no owner)."
+      - alert: TenantBacklogAging
+        expr: headway_oldest_due_seconds > 60
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "Tenant {{ $labels.tenant }}: oldest due event has waited {{ $value | humanizeDuration }}"
+      - alert: EndpointCircuitOpen
+        expr: max by (tenant, endpoint) (headway_endpoint_circuit_open) == 1
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Endpoint {{ $labels.endpoint }} ({{ $labels.tenant }}) has had its circuit open for 5 minutes"
+      - alert: DLQNotEmpty
+        expr: headway_backlog_events{state="parked"} > 0
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Tenant {{ $labels.tenant }} has {{ $value }} events parked in the DLQ; replay once the partner is fixed"
+      - alert: WorkerDown
+        expr: up{job="headway"} == 0
+        for: 1m
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $labels.instance }} is not answering scrapes"
+      - alert: LeasesLost
+        expr: increase(headway_leases_lost_total[5m]) > 0
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $labels.instance }} lost endpoint leases without releasing them (frozen process or database trouble)"
