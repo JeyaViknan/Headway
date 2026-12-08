@@ -12,6 +12,7 @@ change it). Producers use their tenant's API key.
 | `GET /v1/events/{id}` | an event's deliveries, their state and every attempt |
 | `PUT /v1/tenants/{id}` | create or update a tenant (`weight`; `api_key` optional, generated if absent) |
 | `PUT /v1/endpoints/{id}` | create or update an endpoint (URL, event types, rate, burst, max in flight, enabled; `secret` optional on create) |
+| `GET /v1/endpoints/{id}/keys` | the endpoint's signing keys: version, state (active, retiring, retired) and when a retiring key retires; secrets are not returned |
 | `POST /v1/endpoints/{id}/keys/rotate` | new signing key; the old one keeps signing until retired or its grace period ends |
 | `POST /v1/endpoints/{id}/keys/{version}/retire` | stop signing with an old key |
 | `GET /v1/dlq?tenant=&endpoint=` | parked keys, oldest first, with the last error |
