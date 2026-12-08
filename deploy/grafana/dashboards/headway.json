@@ -452,6 +452,12 @@
    "options": {
     "showHeader": true
    },
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "Nothing held back: every endpoint with work can send"
+    },
+    "overrides": []
+   },
    "transformations": [
     {
      "id": "labelsToFields",
@@ -1004,7 +1010,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "headway_leases_owned",
+     "expr": "headway_leases_owned{instance=~\"worker.*\"}",
      "legendFormat": "{{instance}}",
      "datasource": {
       "type": "prometheus",
@@ -1181,7 +1187,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (instance) (increase(headway_leases_lost_total[5m]))",
+     "expr": "sum by (instance) (increase(headway_leases_lost_total{instance=~\"worker.*\"}[5m]))",
      "legendFormat": "leases lost {{instance}}",
      "datasource": {
       "type": "prometheus",
@@ -1190,7 +1196,7 @@
     },
     {
      "refId": "B",
-     "expr": "sum by (instance) (increase(headway_deliveries_abandoned_total[5m]))",
+     "expr": "sum by (instance) (increase(headway_deliveries_abandoned_total{instance=~\"worker.*\"}[5m]))",
      "legendFormat": "abandoned {{instance}}",
      "datasource": {
       "type": "prometheus",
