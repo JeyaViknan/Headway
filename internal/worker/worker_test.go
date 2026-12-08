@@ -387,3 +387,58 @@ func TestStolenLeaseStopsTheOldOwner(t *testing.T) {
 	w1.drain(t)
 	p.check(t, map[string]int{"ep0": 400})
 }
+
+// With every tenant backlogged and dispatch slots the bottleneck, deliveries split by
+// weight. Each tenant has many keys, so per-lane order never limits it.
+func TestWeightedShareUnderContention(t *testing.T) {
+	// 64 slots and 100 ms per request: about 640 deliveries a second, so neither tenant's
+	// 6,000 events run out during the measurement.
+	p := &partner{t: t, secret: []byte("s"), delay: 100 * time.Millisecond}
+	pool := dbtest.New(t)
+	srv := httptest.NewServer(p)
+	t.Cleanup(srv.Close)
+	ctx := context.Background()
+	for _, tn := range []struct {
+		id     string
+		weight int
+	}{{"heavy", 3}, {"light", 1}} {
+		if _, err := admin.UpsertTenant(ctx, pool, admin.Tenant{ID: tn.id, Weight: tn.weight}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := admin.UpsertEndpoint(ctx, pool, admin.Endpoint{ID: tn.id + "-ep", TenantID: tn.id, URL: srv.URL + "/" + tn.id + "-ep",
+			Secret: "s", RatePerSec: 100000, Burst: 100000, MaxInFlight: 200}); err != nil {
+			t.Fatal(err)
+		}
+		for b := 0; b < 6000; b += 500 {
+			var evs []ingest.Event
+			for i := b; i < b+500; i++ {
+				evs = append(evs, ingest.Event{PartitionKey: fmt.Sprint("k", i%1500), Type: "t", IdempotencyKey: fmt.Sprint(i), Payload: json.RawMessage(`{}`)})
+			}
+			if _, err := ingest.Accept(ctx, pool, tn.id, evs); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cfg := testConfig()
+	cfg.MaxInFlight = 64
+	w := start(pool, cfg, "w1")
+	defer w.drain(t)
+	time.Sleep(2 * time.Second)
+	from := time.Now()
+	time.Sleep(5 * time.Second)
+	to := time.Now()
+	count := map[string]int{}
+	for _, r := range p.receipts() {
+		if r.at.After(from) && r.at.Before(to) {
+			count[r.endpoint]++
+		}
+	}
+	ratio := float64(count["heavy-ep"]) / float64(max(count["light-ep"], 1))
+	t.Logf("heavy %d, light %d, ratio %.2f", count["heavy-ep"], count["light-ep"], ratio)
+	if count["light-ep"] == 0 || count["heavy-ep"]+count["light-ep"] < 500 {
+		t.Fatalf("not enough deliveries to judge: %v", count)
+	}
+	if ratio < 2.7 || ratio > 3.3 {
+		t.Fatalf("ratio %.2f, want 3 ± 10%%", ratio)
+	}
+}
