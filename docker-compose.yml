@@ -28,6 +28,15 @@ x-env: &env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-token}
 
+# Worker settings for this demo stack. Retries are faster than the production defaults
+# (1 s base, 5 min cap) so the DLQ and breaker scenarios finish in minutes, and private
+# addresses are allowed because the mock partners live on the compose network.
+x-worker-env: &worker-env
+  ALLOW_PRIVATE_TARGETS: "true"
+  RETRY_BASE: ${RETRY_BASE:-250ms}
+  RETRY_CAP: ${RETRY_CAP:-30s}
+  MAX_ATTEMPTS: ${MAX_ATTEMPTS:-8}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -72,14 +81,14 @@ services:
     <<: *app
     command: ["worker"]
     environment:
-      <<: *env
+      <<: [*env, *worker-env]
       WORKER_NAME: worker-1
 
   worker-2:
     <<: *app
     command: ["worker"]
     environment:
-      <<: *env
+      <<: [*env, *worker-env]
       WORKER_NAME: worker-2
 
   # Throwaway database for integration tests (make test-integration). Not started by default.

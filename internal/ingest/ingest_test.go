@@ -236,11 +236,11 @@ func TestAcceptRacingWithDeliveryLosesNothing(t *testing.T) {
 		}
 		var results []lanes.Result
 		for _, h := range heads {
-			results = append(results, lanes.Result{Head: h, Outcome: lanes.Delivered})
+			results = append(results, lanes.Result{Head: h, Epoch: 1, Outcome: lanes.Delivered})
 			delivered[h.PartitionKey] = append(delivered[h.PartitionKey], h.Seq)
 			count++
 		}
-		lost, err := lanes.Commit(ctx, pool, lanes.Batch{WorkerID: "w", Fences: []lanes.Fence{{EndpointID: "ep", Epoch: 1}}, Results: results})
+		lost, err := lanes.Commit(ctx, pool, lanes.Batch{WorkerID: "w", Results: results})
 		if err != nil || len(lost) > 0 {
 			t.Fatalf("commit: lost=%v err=%v", lost, err)
 		}

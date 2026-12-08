@@ -29,6 +29,7 @@ type Head struct {
 	EventType    string
 	Payload      []byte
 	AcceptedAt   time.Time
+	ReadyAt      time.Time // when the head became due (now, or the end of its backoff)
 }
 
 // ReadyHeads returns up to limit heads of an endpoint's lanes that are due now, the
@@ -39,7 +40,7 @@ func ReadyHeads(ctx context.Context, q db.Querier, endpointID string, exclude []
 	}
 	rows, err := q.Query(ctx, `
 		SELECT l.id, l.endpoint_id, l.tenant_id, l.partition_key, l.head_seq, l.attempts,
-		       d.id, e.id, e.type, e.payload, e.accepted_at
+		       d.id, e.id, e.type, e.payload, e.accepted_at, l.ready_at
 		FROM lanes l
 		JOIN deliveries d ON d.lane_id = l.id AND d.seq = l.head_seq
 		JOIN events e ON e.id = d.event_id
@@ -53,7 +54,7 @@ func ReadyHeads(ctx context.Context, q db.Querier, endpointID string, exclude []
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Head, error) {
 		var h Head
 		err := r.Scan(&h.LaneID, &h.EndpointID, &h.TenantID, &h.PartitionKey, &h.Seq, &h.Attempts,
-			&h.DeliveryID, &h.EventID, &h.EventType, &h.Payload, &h.AcceptedAt)
+			&h.DeliveryID, &h.EventID, &h.EventType, &h.Payload, &h.AcceptedAt, &h.ReadyAt)
 		return h, err
 	})
 }
@@ -97,6 +98,7 @@ func (o Outcome) String() string {
 // Result is one finished attempt, ready to be recorded.
 type Result struct {
 	Head      Head
+	Epoch     int64 // lease epoch the head was read under; the commit is fenced on it
 	Outcome   Outcome
 	Status    int    // HTTP status, 0 on a transport error
 	Error     string // short description for failures
@@ -109,6 +111,7 @@ type Result struct {
 // EndpointState is endpoint-level gate state that must survive a change of owner.
 type EndpointState struct {
 	EndpointID   string
+	Epoch        int64
 	PausedUntil  *time.Time // Retry-After
 	Circuit      string     // closed | open | half_open
 	CircuitUntil *time.Time
@@ -123,33 +126,51 @@ type Fence struct {
 // Batch is everything a worker records in one transaction.
 type Batch struct {
 	WorkerID string
-	Fences   []Fence
 	Results  []Result
 	States   []EndpointState
 }
 
+func (b Batch) fences() []Fence {
+	seen := map[Fence]bool{}
+	var out []Fence
+	add := func(f Fence) {
+		if !seen[f] {
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	for _, r := range b.Results {
+		add(Fence{r.Head.EndpointID, r.Epoch})
+	}
+	for _, s := range b.States {
+		add(Fence{s.EndpointID, s.Epoch})
+	}
+	return out
+}
+
 // Commit records a batch in one transaction, but only for endpoints whose lease is still
-// held by this worker with the same epoch. The lease rows are locked FOR SHARE first, so a
-// takeover (which updates the lease row) waits until this commit is done, and then resumes
-// from the heads written here. Results for endpoints whose fence failed are discarded and
-// their endpoints returned as lost: those deliveries will be sent again by the new owner,
-// with the same delivery ids.
-func Commit(ctx context.Context, pool *pgxpool.Pool, b Batch) (lost []string, err error) {
+// held by this worker with the epoch each result was read under. The lease rows are locked
+// FOR SHARE first, so a takeover (which updates the lease row) waits until this commit is
+// done, and then resumes from the heads written here. Results whose fence failed are
+// discarded and their fences returned as lost: those deliveries will be sent again by the
+// new owner, with the same delivery ids.
+func Commit(ctx context.Context, pool *pgxpool.Pool, b Batch) (lost []Fence, err error) {
+	fences := b.fences()
 	err = db.InTx(ctx, pool, func(tx pgx.Tx) error {
 		lost = lost[:0]
-		valid, err := checkFences(ctx, tx, b.WorkerID, b.Fences)
+		valid, err := checkFences(ctx, tx, b.WorkerID, fences)
 		if err != nil {
 			return err
 		}
-		for _, f := range b.Fences {
-			if !valid[f.EndpointID] {
-				lost = append(lost, f.EndpointID)
+		for _, f := range fences {
+			if !valid[f] {
+				lost = append(lost, f)
 			}
 		}
 
 		results := make([]Result, 0, len(b.Results))
 		for _, r := range b.Results {
-			if valid[r.Head.EndpointID] {
+			if valid[Fence{r.Head.EndpointID, r.Epoch}] {
 				results = append(results, r)
 			}
 		}
@@ -184,7 +205,7 @@ func Commit(ctx context.Context, pool *pgxpool.Pool, b Batch) (lost []string, er
 			}
 		}
 		for _, s := range b.States {
-			if valid[s.EndpointID] {
+			if valid[Fence{s.EndpointID, s.Epoch}] {
 				batch.Queue(`UPDATE endpoints SET paused_until = $2, circuit_state = $3, circuit_until = $4 WHERE id = $1`,
 					s.EndpointID, s.PausedUntil, s.Circuit, s.CircuitUntil)
 			}
@@ -220,8 +241,8 @@ func Commit(ctx context.Context, pool *pgxpool.Pool, b Batch) (lost []string, er
 	return lost, err
 }
 
-func checkFences(ctx context.Context, tx pgx.Tx, workerID string, fences []Fence) (map[string]bool, error) {
-	valid := map[string]bool{}
+func checkFences(ctx context.Context, tx pgx.Tx, workerID string, fences []Fence) (map[Fence]bool, error) {
+	valid := map[Fence]bool{}
 	if len(fences) == 0 {
 		return valid, nil
 	}
@@ -231,7 +252,7 @@ func checkFences(ctx context.Context, tx pgx.Tx, workerID string, fences []Fence
 		eps[i], epochs[i] = f.EndpointID, f.Epoch
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT l.endpoint_id
+		SELECT l.endpoint_id, l.epoch
 		FROM endpoint_leases l
 		JOIN unnest($1::text[], $2::bigint[]) AS f(endpoint_id, epoch)
 		  ON f.endpoint_id = l.endpoint_id AND f.epoch = l.epoch
@@ -241,14 +262,12 @@ func checkFences(ctx context.Context, tx pgx.Tx, workerID string, fences []Fence
 	if err != nil {
 		return nil, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range ids {
-		valid[id] = true
-	}
-	return valid, nil
+	var f Fence
+	_, err = pgx.ForEachRow(rows, []any{&f.EndpointID, &f.Epoch}, func() error {
+		valid[f] = true
+		return nil
+	})
+	return valid, err
 }
 
 // ParkedLane is one lane in the DLQ: its head and every later event.

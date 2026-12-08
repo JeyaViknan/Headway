@@ -57,10 +57,12 @@ func heads(t *testing.T, pool *pgxpool.Pool) map[string]lanes.Head {
 	return out
 }
 
-func commit(t *testing.T, pool *pgxpool.Pool, epoch int64, results ...lanes.Result) []string {
+func commit(t *testing.T, pool *pgxpool.Pool, epoch int64, results ...lanes.Result) []lanes.Fence {
 	t.Helper()
-	lost, err := lanes.Commit(context.Background(), pool, lanes.Batch{
-		WorkerID: worker, Fences: []lanes.Fence{{EndpointID: "ep", Epoch: epoch}}, Results: results})
+	for i := range results {
+		results[i].Epoch = epoch
+	}
+	lost, err := lanes.Commit(context.Background(), pool, lanes.Batch{WorkerID: worker, Results: results})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,8 +174,8 @@ func TestStaleOwnerCannotCommit(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE endpoint_leases SET owner = 'w2', epoch = 2`); err != nil {
 		t.Fatal(err)
 	}
-	if lost := commit(t, pool, 1, lanes.Result{Head: h, Outcome: lanes.Delivered, Status: 200}); fmt.Sprint(lost) != "[ep]" {
-		t.Fatalf("lost = %v; want [ep]", lost)
+	if lost := commit(t, pool, 1, lanes.Result{Head: h, Outcome: lanes.Delivered, Status: 200}); fmt.Sprint(lost) != "[{ep 1}]" {
+		t.Fatalf("lost = %v; want [{ep 1}]", lost)
 	}
 	if again := heads(t, pool)["o1"]; again.Seq != 1 {
 		t.Fatalf("stale commit moved the lane: head = %+v", again)
@@ -235,8 +237,8 @@ func TestCommitPersistsEndpointState(t *testing.T) {
 	pool := setup(t)
 	ctx := context.Background()
 	until := time.Now().Add(30 * time.Second).Truncate(time.Millisecond)
-	_, err := lanes.Commit(ctx, pool, lanes.Batch{WorkerID: worker, Fences: []lanes.Fence{{EndpointID: "ep", Epoch: 1}},
-		States: []lanes.EndpointState{{EndpointID: "ep", PausedUntil: &until, Circuit: "open", CircuitUntil: &until}}})
+	_, err := lanes.Commit(ctx, pool, lanes.Batch{WorkerID: worker,
+		States: []lanes.EndpointState{{EndpointID: "ep", Epoch: 1, PausedUntil: &until, Circuit: "open", CircuitUntil: &until}}})
 	if err != nil {
 		t.Fatal(err)
 	}
