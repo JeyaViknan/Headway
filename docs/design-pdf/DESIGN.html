@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Headway — Design</title>
+<meta name="author" content="JeyaViknan">
+<!-- Source of DESIGN.pdf. Render with docs/design-pdf/render.sh (headless Chrome, A4, two pages). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=block" rel="stylesheet">
+<style>
+@page { size: A4; margin: 0; }
+:root {
+  --navy: #0B1220; --navy2: #16233F; --sky: #7DD3FC;
+  --accent: #0369A1; --accent-2: #0EA5E9; --accent-bg: #F0F8FE; --accent-line: #BAE0F7;
+  --ink: #0F172A; --ink2: #334155; --mute: #64748B; --hair: #E2E8F0; --hair2: #CBD5E1; --wash: #F8FAFC;
+  --ok: #047857; --ok-bg: #EEFBF4; --ok-line: #A7E3C6;
+  --warn: #B45309; --warn-bg: #FFF8EB; --warn-line: #F5D49A;
+  --sans: "IBM Plex Sans", Helvetica, Arial, sans-serif;
+  --cond: "IBM Plex Sans Condensed", "IBM Plex Sans", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; }
+body { font-family: var(--sans); font-size: 8.2pt; line-height: 1.36; color: var(--ink2);
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; font-kerning: normal; }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; break-after: page; }
+.page:last-child { break-after: auto; }
+.content { position: absolute; left: 13mm; right: 13mm; bottom: 15.5mm; display: flex; flex-direction: column; gap: 3.4mm; }
+.p1 .content { top: 35mm; }
+.p2 .content { top: 18.5mm; }
+code, .mono { font-family: var(--mono); font-size: .9em; color: var(--ink); white-space: nowrap; }
+b, strong { font-weight: 600; color: var(--ink); }
+i { font-style: italic; }
+
+/* page 1 header band */
+.band { position: absolute; left: 0; right: 0; top: 0; height: 30.5mm; color: #E2E8F0;
+        background: linear-gradient(118deg, var(--navy) 0%, var(--navy2) 100%); padding: 7.4mm 13mm 0 13mm; }
+.band::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: .7mm;
+        background: linear-gradient(90deg, var(--accent-2), rgba(14,165,233,0) 70%); }
+.eyebrow { font: 600 6.5pt/1 var(--sans); letter-spacing: .16em; color: var(--sky); text-transform: uppercase; }
+.title { font: 700 23pt/1 var(--sans); color: #F8FAFC; letter-spacing: -.02em; margin-top: 2.5mm; }
+.title span { font-weight: 400; color: #94A3B8; letter-spacing: -.01em; }
+.tagline { font: 400 9.2pt/1.3 var(--sans); color: #CBD5E1; margin-top: 2.1mm; }
+.meta { position: absolute; right: 13mm; top: 7.2mm; width: 66mm; display: grid; grid-template-columns: 15mm 1fr;
+        row-gap: .9mm; font: 400 7pt/1.22 var(--sans); }
+.meta dt { color: #7C8BA3; letter-spacing: .08em; text-transform: uppercase; font-size: 6pt; padding-top: .3mm; }
+.meta dd { color: #E2E8F0; }
+.meta dd code { color: #E2E8F0; font-size: 6.7pt; }
+
+/* page 2 running header */
+.runhead { position: absolute; left: 13mm; right: 13mm; top: 9mm; display: flex; justify-content: space-between;
+           align-items: baseline; padding-bottom: 1.7mm; border-bottom: .35mm solid var(--ink); }
+.runhead .l { font: 700 10.5pt/1 var(--sans); color: var(--ink); letter-spacing: -.01em; }
+.runhead .l span { font-weight: 400; color: var(--mute); }
+.runhead .r { font: 600 6.3pt/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+
+/* footer */
+.foot { position: absolute; left: 13mm; right: 13mm; bottom: 8mm; display: flex; justify-content: space-between; align-items: baseline;
+        font: 400 6.6pt/1 var(--sans); color: var(--mute); border-top: .25mm solid var(--hair2); padding-top: 1.9mm; }
+.foot code { font-size: 6.3pt; color: var(--ink2); }
+.foot .pg { font: 600 6.8pt/1 var(--mono); color: var(--ink); }
+
+/* section headings */
+h2 { display: flex; align-items: baseline; gap: 2mm; font: 600 9.5pt/1.1 var(--sans); color: var(--ink);
+     letter-spacing: -.005em; padding-bottom: 1.1mm; margin-bottom: 1.9mm; border-bottom: .25mm solid var(--hair2); }
+h2 .n { font: 600 7pt/1 var(--mono); color: var(--accent); letter-spacing: .02em; }
+h2 .req { margin-left: auto; font: 600 5.8pt/1 var(--sans); letter-spacing: .1em; text-transform: uppercase;
+          color: var(--accent); border: .25mm solid var(--accent-line); background: var(--accent-bg); border-radius: 1mm; padding: .6mm 1.1mm .5mm; }
+.lead { font-size: 8.5pt; line-height: 1.38; color: var(--ink2); }
+.txt { font-size: 7.7pt; line-height: 1.33; }
+
+ul.dots { list-style: none; font-size: 7.7pt; line-height: 1.33; }
+ul.dots li { position: relative; padding-left: 3mm; }
+ul.dots li + li { margin-top: .85mm; }
+ul.dots li::before { content: ""; position: absolute; left: .4mm; top: 1.4mm; width: 1.05mm; height: 1.05mm; border-radius: 50%; background: var(--accent); }
+
+ol.marks { list-style: none; font-size: 7.5pt; line-height: 1.3; }
+ol.marks li { position: relative; padding-left: 4.2mm; }
+ol.marks li + li { margin-top: .7mm; }
+ol.marks li .m { position: absolute; left: 0; top: .2mm; width: 3.1mm; height: 3.1mm; border-radius: 50%; background: var(--ink);
+                 color: #fff; font: 600 5.9pt/3.1mm var(--mono); text-align: center; }
+
+/* hard core cards */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.6mm; margin-top: 2.3mm; }
+.card { border: .25mm solid var(--hair2); border-top: .9mm solid var(--accent); border-radius: 1mm; padding: 1.8mm 2.1mm 1.9mm; }
+.card .k { font: 600 6.1pt/1 var(--mono); color: var(--accent); letter-spacing: .04em; }
+.card h3 { font: 600 8.2pt/1.2 var(--sans); color: var(--ink); margin: 1mm 0 .7mm; }
+.card p { font-size: 7.4pt; line-height: 1.3; }
+
+/* callouts */
+.decision { background: var(--accent-bg); border-left: .9mm solid var(--accent); border-radius: 0 1.2mm 1.2mm 0; padding: 1.8mm 2.4mm 1.9mm; }
+.decision .h { font: 600 6.1pt/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 1mm; }
+.decision .t { font: 600 8.2pt/1.25 var(--sans); color: var(--ink); margin-bottom: 1mm; }
+.decision dl { display: grid; grid-template-columns: 13mm 1fr; row-gap: .75mm; font-size: 7.5pt; line-height: 1.3; }
+.decision dt { font: 600 6.1pt/1.6 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.box-ok, .box-warn, .box-plain { border-radius: 1.2mm; padding: 1.7mm 2.4mm 1.8mm; font-size: 7.6pt; line-height: 1.33; }
+.box-ok { background: var(--ok-bg); border: .25mm solid var(--ok-line); }
+.box-warn { background: var(--warn-bg); border: .25mm solid var(--warn-line); }
+.box-plain { background: var(--wash); border: .25mm solid var(--hair2); }
+.box-ok .h, .box-warn .h, .box-plain .h { font: 600 6.1pt/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; margin-right: 1.4mm; }
+.box-ok .h { color: var(--ok); } .box-warn .h { color: var(--warn); } .box-plain .h { color: var(--accent); }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; font-family: var(--cond); font-size: 7.6pt; line-height: 1.27; color: var(--ink2); }
+th { font: 600 6pt/1.2 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); text-align: left;
+     padding: 0 1.8mm .9mm 0; border-bottom: .3mm solid var(--ink2); }
+td { padding: .8mm 1.8mm .8mm 0; border-bottom: .2mm solid var(--hair); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.what { font-family: var(--sans); font-weight: 600; color: var(--ink); font-size: 7.4pt; }
+td.test code { font-size: 6.9pt; color: var(--accent); }
+td code { font-size: 6.9pt; }
+
+figure { margin: 0; }
+figcaption { font-size: 7.1pt; color: var(--mute); margin-top: .9mm; line-height: 1.3; }
+svg { display: block; }
+svg text { font-family: var(--cond); }
+.svg-mono { font-family: var(--mono); }
+
+.cols { display: grid; column-gap: 6mm; align-items: start; }
+.small-note { font-size: 7.1pt; line-height: 1.3; color: var(--mute); margin-top: 1.2mm; }
+</style>
+</head>
+<body>
+
+<!-- =============================== PAGE 1 =============================== -->
+<section class="page p1">
+  <header class="band">
+    <div class="eyebrow">Design document &nbsp;·&nbsp; Problem 4: multi-tenant event delivery</div>
+    <div class="title">Headway <span>design</span></div>
+    <div class="tagline">In order per key. Fair across tenants. Nothing lost across deploys.</div>
+    <dl class="meta">
+      <dt>Author</dt><dd>JeyaViknan</dd>
+      <dt>Date</dt><dd>December 2026</dd>
+      <dt>Stack</dt><dd>Go 1.27 · PostgreSQL 17 · Docker Compose</dd>
+      <dt>Code</dt><dd><code>github.com/JeyaViknan/Headway</code></dd>
+      <dt>Detail</dt><dd><code>docs/design-notes.md</code> · <code>docs/evidence/</code></dd>
+    </dl>
+  </header>
+
+  <div class="content">
+    <!-- overview and hard core -->
+    <section>
+      <p class="lead">Headway delivers order, payment and shipment events from about 30 tenants to about 200 partner webhooks, signed and
+        in order per key. One Go binary runs as the <code>api</code> and the <code>worker</code>s; PostgreSQL is both store and broker. It is built around the brief's four hard problems:</p>
+      <div class="cards">
+        <div class="card"><div class="k">HARD CORE 1</div><h3>Order vs. parallelism</h3>
+          <p>One delivery in flight per <b>lane</b> (endpoint, key), so a failing key blocks only itself.</p></div>
+        <div class="card"><div class="k">HARD CORE 2</div><h3>Fairness on a shared broker</h3>
+          <p><b>Deficit round robin</b> over tenants splits each worker's dispatch slots by weight, whatever the backlog.</p></div>
+        <div class="card"><div class="k">HARD CORE 3</div><h3>Handover without loss</h3>
+          <p><b>Leases fenced by an epoch:</b> drain, ack only 2xx, resume at <code>head_seq</code>.</p></div>
+        <div class="card"><div class="k">HARD CORE 4</div><h3>"Why is tenant B slow?"</h3>
+          <p><code>GET /v1/tenants/{id}/why</code> ranks the causes holding B's events, with evidence.</p></div>
+      </div>
+    </section>
+
+    <!-- assumptions + storage decision -->
+    <div class="cols" style="grid-template-columns: 1fr 76mm;">
+      <section>
+        <h2><span class="n">01</span>Assumptions <span class="req">Required</span></h2>
+        <ul class="dots">
+          <li><b>Order</b> is acceptance order per (endpoint, partition key); a producer waits for <code>202</code> before the next event for a key.</li>
+          <li><b>Success</b> is any 2xx; delivery is at-least-once and partners deduplicate on <code>X-Delivery-Id</code>.</li>
+          <li><b>One PostgreSQL 17</b>, no HA. <b>Load:</b> 30 tenants, 200 endpoints, 100k-event bursts, a few thousand deliveries/s.</li>
+          <li><b>Partners</b> may be slow, flapping or rate-limited; <b>workers</b> may be stopped, killed or frozen.</li>
+        </ul>
+      </section>
+      <div class="decision" style="align-self: end;">
+        <div class="h">Decision · storage</div>
+        <div class="t">PostgreSQL is both the store and the broker</div>
+        <dl>
+          <dt>Why</dt><dd>The hard state is per key (lane heads, retry times, parked keys, owners). As rows and transactions, nothing is "in the database but not the broker".</dd>
+          <dt>Rejected</dt><dd>Kafka orders by partition, not key; timers and parked keys would still need a database.</dd>
+          <dt>Cost</dt><dd>A throughput ceiling and a single point of failure.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- components -->
+    <section>
+      <h2><span class="n">02</span>Components <span class="req">Required</span></h2>
+      <figure>
+<svg viewBox="0 0 184 63.4" width="184mm" height="63.4mm" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" viewBox="0 0 6 6" refX="5.2" refY="3" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0.4 L5.6,3 L0,5.6 z" fill="#334155"/></marker>
+    <marker id="arA" viewBox="0 0 6 6" refX="5.2" refY="3" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0.4 L5.6,3 L0,5.6 z" fill="#0369A1"/></marker>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAF5FD"/><stop offset="1" stop-color="#D3EAFA"/></linearGradient>
+    <linearGradient id="wk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8FAFC"/><stop offset="1" stop-color="#F1F5F9"/></linearGradient>
+  </defs>
+
+  <!-- producers -->
+  <rect x="1" y="5" width="27" height="17" rx="8.5" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <text x="14.5" y="12.4" font-size="2.9" font-weight="600" fill="#0F172A" text-anchor="middle">Producers</text>
+  <text x="14.5" y="16.2" font-size="2.45" fill="#64748B" text-anchor="middle">tenant services</text>
+  <line x1="28.4" y1="13.5" x2="48.6" y2="13.5" stroke="#334155" stroke-width=".35" marker-end="url(#ar)"/>
+  <text x="38.4" y="11.6" font-size="2.45" fill="#334155" text-anchor="middle">POST /v1/events</text>
+  <text x="38.4" y="17.2" font-size="2.35" fill="#64748B" text-anchor="middle">idempotency key</text>
+
+  <!-- api -->
+  <rect x="49" y="4" width="30" height="19" rx="1.6" fill="#fff" stroke="#334155" stroke-width=".35"/>
+  <text x="64" y="10" font-size="3" font-weight="600" fill="#0F172A" text-anchor="middle" class="svg-mono">api</text>
+  <text x="64" y="14" font-size="2.45" fill="#334155" text-anchor="middle">ingest · admin · /why</text>
+  <text x="64" y="17.6" font-size="2.35" fill="#64748B" text-anchor="middle">stateless; 202 = committed</text>
+  <line x1="79.4" y1="13.5" x2="101.4" y2="13.5" stroke="#334155" stroke-width=".35" marker-end="url(#ar)"/>
+  <text x="90.4" y="11.6" font-size="2.45" fill="#334155" text-anchor="middle">one transaction</text>
+  <text x="90.4" y="17.2" font-size="2.35" fill="#64748B" text-anchor="middle">event + lane + delivery</text>
+
+  <!-- postgres -->
+  <path d="M102,5.2 v17.4 a18,3 0 0 0 36,0 v-17.4" fill="url(#pg)" stroke="#0369A1" stroke-width=".35"/>
+  <ellipse cx="120" cy="5.2" rx="18" ry="3" fill="#F2F9FE" stroke="#0369A1" stroke-width=".35"/>
+  <text x="120" y="12.6" font-size="3" font-weight="600" fill="#0F172A" text-anchor="middle">PostgreSQL 17</text>
+  <text x="120" y="16.3" font-size="2.45" fill="#0369A1" text-anchor="middle">store and broker</text>
+  <text x="120" y="20" font-size="2.35" fill="#334155" text-anchor="middle">lanes · deliveries · leases</text>
+
+  <!-- observability -->
+  <rect x="150" y="2.2" width="33" height="9.6" rx="1.4" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <text x="166.5" y="6.5" font-size="2.6" font-weight="600" fill="#0F172A" text-anchor="middle">Prometheus</text>
+  <text x="166.5" y="9.9" font-size="2.3" fill="#64748B" text-anchor="middle">scrapes api + workers</text>
+  <line x1="166.5" y1="12" x2="166.5" y2="14.8" stroke="#334155" stroke-width=".3" marker-end="url(#ar)"/>
+  <rect x="150" y="15.2" width="33" height="9.6" rx="1.4" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <text x="166.5" y="19.5" font-size="2.6" font-weight="600" fill="#0F172A" text-anchor="middle">Grafana</text>
+  <text x="166.5" y="22.9" font-size="2.3" fill="#64748B" text-anchor="middle">per-tenant latency, why</text>
+
+  <!-- postgres <-> worker -->
+  <line x1="120" y1="26.4" x2="120" y2="32.8" stroke="#0369A1" stroke-width=".45" marker-start="url(#arA)" marker-end="url(#arA)"/>
+  <text x="122.6" y="29" font-size="2.4" fill="#0369A1">lease + epoch (renew 2 s, TTL 10 s)</text>
+  <text x="122.6" y="31.7" font-size="2.4" fill="#0369A1">poll every 100 ms · fenced acks, group commit</text>
+
+  <!-- harness -->
+  <rect x="1" y="34.4" width="33" height="28" rx="1.6" fill="#fff" stroke="#94A3B8" stroke-width=".3" stroke-dasharray="1.1 .8"/>
+  <text x="3.2" y="39" font-size="2.7" font-weight="600" fill="#0F172A" class="svg-mono">harness/</text>
+  <text x="3.2" y="42.6" font-size="2.35" fill="#64748B">separate Go module</text>
+  <text x="3.2" y="46.8" font-size="2.45" fill="#334155">· load generator</text>
+  <text x="3.2" y="49.8" font-size="2.45" fill="#334155">· mock partners</text>
+  <text x="3.2" y="52.8" font-size="2.45" fill="#334155">· ledger + invariant checker</text>
+  <text x="3.2" y="56.8" font-size="2.35" fill="#64748B">checks from the</text>
+  <text x="3.2" y="59.6" font-size="2.35" fill="#64748B">partner's side only</text>
+  <line x1="14.5" y1="34" x2="14.5" y2="22.6" stroke="#94A3B8" stroke-width=".3" stroke-dasharray="1 .8" marker-end="url(#ar)"/>
+  <text x="16" y="28" font-size="2.35" fill="#64748B">plays producer</text>
+  <text x="16" y="30.7" font-size="2.35" fill="#64748B">and partners</text>
+
+  <!-- worker -->
+  <rect x="39" y="33.4" width="111" height="29" rx="1.8" fill="url(#wk)" stroke="#334155" stroke-width=".35"/>
+  <text x="41.6" y="37.7" font-size="2.7" font-weight="600" fill="#0F172A" class="svg-mono">worker × 2</text>
+  <text x="62" y="37.7" font-size="2.4" fill="#64748B">owns a share of the endpoints; one goroutine holds all scheduling state</text>
+  <g font-size="2.4" fill="#334155" text-anchor="middle">
+    <rect x="42" y="40.4" width="18" height="14.5" rx="1.2" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="51" y="44.8" font-size="2.7" font-weight="600" fill="#0F172A">leases</text>
+    <text x="51" y="48.3">acquire, renew</text><text x="51" y="51.2">local deadline</text>
+    <rect x="62" y="40.4" width="18" height="14.5" rx="1.2" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="71" y="44.8" font-size="2.7" font-weight="600" fill="#0F172A">acker</text>
+    <text x="71" y="48.3">group commit</text><text x="71" y="51.2">epoch check</text>
+    <rect x="84" y="40.4" width="19" height="14.5" rx="1.2" fill="#fff" stroke="#0369A1" stroke-width=".45"/>
+    <text x="93.5" y="44.8" font-size="2.7" font-weight="600" fill="#0F172A">scheduler</text>
+    <text x="93.5" y="48.3">DRR by weight</text><text x="93.5" y="51.2">oldest lane first</text>
+    <rect x="107" y="40.4" width="19" height="14.5" rx="1.2" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="116.5" y="44.8" font-size="2.7" font-weight="600" fill="#0F172A">gate</text>
+    <text x="116.5" y="48.3">token bucket</text><text x="116.5" y="51.2">429 · breaker</text>
+    <rect x="130" y="40.4" width="17.5" height="14.5" rx="1.2" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="138.75" y="44.8" font-size="2.7" font-weight="600" fill="#0F172A">senders</text>
+    <text x="138.75" y="48.3">HMAC-signed</text><text x="138.75" y="51.2">15 s timeout</text>
+  </g>
+  <line x1="103.2" y1="47.7" x2="106.6" y2="47.7" stroke="#334155" stroke-width=".35" marker-end="url(#ar)"/>
+  <line x1="126.2" y1="47.7" x2="129.6" y2="47.7" stroke="#334155" stroke-width=".35" marker-end="url(#ar)"/>
+  <path d="M138.75,55.1 V58 H71 V55.5" fill="none" stroke="#334155" stroke-width=".35" marker-end="url(#ar)"/>
+  <text x="105" y="61" font-size="2.35" fill="#64748B" text-anchor="middle">results return to the acker; a lane's next event waits for the commit</text>
+
+  <!-- partners -->
+  <line x1="150.4" y1="47.7" x2="157.6" y2="47.7" stroke="#334155" stroke-width=".35" marker-end="url(#ar)"/>
+  <rect x="158" y="36.9" width="25" height="21.5" rx="1.6" fill="#fff" stroke="#334155" stroke-width=".35"/>
+  <text x="170.5" y="42.3" font-size="2.7" font-weight="600" fill="#0F172A" text-anchor="middle">Partners</text>
+  <text x="170.5" y="45.9" font-size="2.35" fill="#64748B" text-anchor="middle">~200 webhooks</text>
+  <text x="170.5" y="50" font-size="2.3" fill="#334155" text-anchor="middle" class="svg-mono">X-Signature</text>
+  <text x="170.5" y="53" font-size="2.3" fill="#334155" text-anchor="middle" class="svg-mono">X-Delivery-Id</text>
+  <text x="170.5" y="56" font-size="2.3" fill="#334155" text-anchor="middle" class="svg-mono">X-Sequence</text>
+</svg>
+        <figcaption><b style="color: var(--ink2)">Key rotation:</b> <code>X-Signature: v1=…, v2=…</code> has one HMAC-SHA256 of <code>delivery_id.timestamp.body</code> per live key; both sign during a rotation.</figcaption>
+      </figure>
+    </section>
+
+    <!-- data model + ordering -->
+    <div class="cols" style="grid-template-columns: 101mm 1fr;">
+      <section>
+        <h2><span class="n">03</span>Data model <span class="req">Required</span></h2>
+        <figure>
+<svg viewBox="0 0 101 51.3" width="101mm" height="51.3mm" xmlns="http://www.w3.org/2000/svg">
+  <g font-size="2.4" fill="#334155">
+  <rect x="0" y="0.00" width="31" height="16.70" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M0,4.20 V1.00 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V4.20 z" fill="#E6F2FB"/>
+  <text x="1.6" y="3.05" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">tenants</text>
+  <text x="1.6" y="6.75">id (PK)</text>
+  <text x="1.6" y="9.60">weight 1–1000</text>
+  <text x="1.6" y="12.45">api_key_hash</text>
+  <rect x="35" y="0.00" width="31" height="16.70" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M35,4.20 V1.00 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V4.20 z" fill="#E6F2FB"/>
+  <text x="36.6" y="3.05" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">endpoints</text>
+  <text x="36.6" y="6.75">id (PK) · tenant_id · url</text>
+  <text x="36.6" y="9.60">rate · burst · max_in_flight</text>
+  <text x="36.6" y="12.45">paused_until · circuit_state</text>
+  <text x="36.6" y="15.30">event_types · enabled</text>
+  <rect x="70" y="0.00" width="31" height="16.70" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M70,4.20 V1.00 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V4.20 z" fill="#E6F2FB"/>
+  <text x="71.6" y="3.05" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">endpoint_keys</text>
+  <text x="71.6" y="6.75">(endpoint_id, version) PK</text>
+  <text x="71.6" y="9.60">secret</text>
+  <text x="71.6" y="12.45">state: active · retiring</text>
+  <text x="71.6" y="15.30">· retired</text>
+  <rect x="0" y="18.70" width="31" height="16.70" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M0,22.90 V19.70 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V22.90 z" fill="#E6F2FB"/>
+  <text x="1.6" y="21.75" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">events</text>
+  <text x="1.6" y="25.45">id (PK) · tenant_id</text>
+  <text x="1.6" y="28.30">partition_key · type</text>
+  <text x="1.6" y="31.15">payload · accepted_at</text>
+  <text x="1.6" y="34.00">unique: tenant + idem. key</text>
+  <rect x="35" y="18.70" width="31" height="16.70" rx="1" fill="#fff" stroke="#0369A1" stroke-width=".45"/>
+  <path d="M35,22.90 V19.70 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V22.90 z" fill="#0369A1"/>
+  <text x="36.6" y="21.75" font-size="2.6" font-weight="600" fill="#fff" class="svg-mono">lanes</text>
+  <text x="64.4" y="21.70" font-size="2.25" fill="#E0F2FE" text-anchor="end">unit of order</text>
+  <text x="36.6" y="25.45">unique: endpoint + key</text>
+  <text x="36.6" y="28.30">state: idle · ready · parked</text>
+  <text x="36.6" y="31.15" font-weight="600" fill="#0F172A">head_seq ≤ next_seq</text>
+  <text x="36.6" y="34.00">ready_at · attempts</text>
+  <rect x="70" y="18.70" width="31" height="16.70" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M70,22.90 V19.70 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V22.90 z" fill="#E6F2FB"/>
+  <text x="71.6" y="21.75" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">endpoint_leases</text>
+  <text x="71.6" y="25.45">endpoint_id (PK)</text>
+  <text x="71.6" y="28.30">owner (worker id)</text>
+  <text x="71.6" y="31.15" font-weight="600" fill="#0F172A">epoch: fencing token</text>
+  <text x="71.6" y="34.00">expires_at</text>
+  <rect x="0" y="37.40" width="31" height="13.85" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M0,41.60 V38.40 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V41.60 z" fill="#E6F2FB"/>
+  <text x="1.6" y="40.45" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">attempts</text>
+  <text x="1.6" y="44.15">delivery_id · attempt</text>
+  <text x="1.6" y="47.00">worker_id · status</text>
+  <text x="1.6" y="49.85">outcome · error</text>
+  <rect x="35" y="37.40" width="31" height="13.85" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M35,41.60 V38.40 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V41.60 z" fill="#E6F2FB"/>
+  <text x="36.6" y="40.45" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">deliveries</text>
+  <text x="36.6" y="44.15" font-weight="600" fill="#0F172A">id = X-Delivery-Id</text>
+  <text x="36.6" y="47.00">unique: lane + seq</text>
+  <text x="36.6" y="49.85">event_id · delivered_at</text>
+  <rect x="70" y="37.40" width="31" height="13.85" rx="1" fill="#fff" stroke="#94A3B8" stroke-width=".3"/>
+  <path d="M70,41.60 V38.40 a1,1 0 0 1 1,-1 h29 a1,1 0 0 1 1,1 V41.60 z" fill="#E6F2FB"/>
+  <text x="71.6" y="40.45" font-size="2.6" font-weight="600" fill="#0369A1" class="svg-mono">workers</text>
+  <text x="71.6" y="44.15">id · version</text>
+  <text x="71.6" y="47.00">heartbeat_at</text>
+  <text x="71.6" y="49.85">draining</text>
+  </g>
+  <g stroke="#0369A1" stroke-width=".35" fill="none">
+    <line x1="31" y1="8.00" x2="35" y2="8.00"/>
+    <line x1="66" y1="8.00" x2="70" y2="8.00"/>
+    <line x1="15.5" y1="16.70" x2="15.5" y2="18.70"/>
+    <line x1="50.5" y1="16.70" x2="50.5" y2="18.70"/>
+    <path d="M66,13.50 H68.0 V26.70 H70"/>
+    <line x1="50.5" y1="35.40" x2="50.5" y2="37.40"/>
+    <path d="M31,32.20 H33.0 V42.90 H35"/>
+    <line x1="35" y1="47.90" x2="31" y2="47.90"/>
+    <line x1="85.5" y1="37.40" x2="85.5" y2="35.40" stroke-dasharray=".8 .6"/>
+  </g>
+  <g fill="#0369A1"><circle cx="34.20" cy="8.00" r=".72"/><circle cx="69.20" cy="8.00" r=".72"/><circle cx="15.50" cy="18.00" r=".72"/><circle cx="50.50" cy="18.00" r=".72"/><circle cx="50.50" cy="36.70" r=".72"/><circle cx="34.20" cy="42.90" r=".72"/><circle cx="31.80" cy="47.90" r=".72"/><circle cx="85.50" cy="36.10" r=".72"/></g>
+</svg>
+          <figcaption><span style="color: var(--accent)">●</span> many side. In-flight state is never stored, so a crash leaves nothing to clean up.</figcaption>
+        </figure>
+      </section>
+      <section>
+        <h2><span class="n">04</span>Ordering and consistency <span class="req">Required</span></h2>
+        <figure style="margin-bottom: 1.5mm;">
+<svg viewBox="0 0 66 14.4" width="66mm" height="14.4mm" xmlns="http://www.w3.org/2000/svg">
+  <text x="0" y="2.4" font-size="2.4" fill="#64748B">one lane, e.g. (<tspan class="svg-mono" font-size="2.25">acme-erp</tspan>, <tspan class="svg-mono" font-size="2.25">order-42</tspan>)</text>
+  <g font-size="2.5" text-anchor="middle" font-weight="600">
+    <rect x="0" y="4" width="9" height="5.4" rx=".8" fill="#E2E8F0"/><text x="4.5" y="7.6" fill="#64748B">1 ✓</text>
+    <rect x="10" y="4" width="9" height="5.4" rx=".8" fill="#E2E8F0"/><text x="14.5" y="7.6" fill="#64748B">2 ✓</text>
+    <rect x="20" y="4" width="9" height="5.4" rx=".8" fill="#0369A1"/><text x="24.5" y="7.6" fill="#fff">3 ▸</text>
+    <rect x="30" y="4" width="9" height="5.4" rx=".8" fill="#fff" stroke="#94A3B8" stroke-width=".3"/><text x="34.5" y="7.6" fill="#334155">4</text>
+    <rect x="40" y="4" width="9" height="5.4" rx=".8" fill="#fff" stroke="#94A3B8" stroke-width=".3"/><text x="44.5" y="7.6" fill="#334155">5</text>
+    <rect x="50" y="4" width="9" height="5.4" rx=".8" fill="none" stroke="#94A3B8" stroke-width=".3" stroke-dasharray=".8 .6"/><text x="54.5" y="7.6" fill="#94A3B8">6</text>
+  </g>
+  <g font-size="2.3" class="svg-mono">
+    <path d="M24.5,10 v1.3" stroke="#0369A1" stroke-width=".35"/><text x="24.5" y="13.9" fill="#0369A1" text-anchor="middle">head_seq = 3</text>
+    <path d="M54.5,10 v1.3" stroke="#334155" stroke-width=".35"/><text x="54.5" y="13.9" fill="#334155" text-anchor="middle">next_seq = 6</text>
+  </g>
+</svg>
+        </figure>
+        <ul class="dots">
+          <li><b>Accept is one transaction:</b> the event, <code>next_seq</code>&nbsp;+&nbsp;1 under the lane's row lock, and a delivery row per endpoint. <code>202</code> means committed; a repeated idempotency key returns the original IDs.</li>
+          <li><b>Seqs are dense per lane,</b> so <i>k</i>+1 is never visible before <i>k</i>. A global ID can't promise that: it is handed out before commit.</li>
+          <li><b>One delivery in flight per lane.</b> The next is read only after the previous ack commits; the ack checks owner and epoch, then advances <code>head_seq</code>.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- guarantee + residual risk -->
+    <div class="cols" style="grid-template-columns: 1fr 1fr;">
+      <div class="box-ok"><span class="h">Guarantee</span>
+        <b>At least once</b> to every subscribed endpoint, or held in the DLQ; <b>order</b> per (endpoint, key) is acceptance order.
+        A <b>duplicate</b> follows only a crash, a timeout or a lost lease, and keeps its <code>X-Delivery-Id</code>.</div>
+      <div class="box-warn"><span class="h">Residual risk</span>
+        A frozen worker's last request, delayed past the new owner's next send, could arrive out of order.
+        <code>X-Sequence</code> is dense per (endpoint, key), so a partner can drop any <code>seq&nbsp;≤&nbsp;last&nbsp;seen</code>.</div>
+    </div>
+  </div>
+
+  <div class="foot"><span>Headway · Design document</span><span>Mechanics and parameters: <code>docs/design-notes.md</code> &nbsp;·&nbsp; Measured results: <code>docs/evidence/</code></span><span class="pg">1 / 2</span></div>
+</section>
+
+<!-- =============================== PAGE 2 =============================== -->
+<section class="page p2">
+  <div class="runhead"><div class="l">Headway <span>design · reliability and trade-offs</span></div><div class="r">Problem 4 · Event delivery</div></div>
+
+  <div class="content">
+    <!-- fair scheduling + ownership -->
+    <div class="cols" style="grid-template-columns: 1fr 1fr;">
+      <section>
+        <h2><span class="n">05</span>Weighted fair scheduling</h2>
+        <figure style="margin-bottom: 1.5mm;">
+<svg viewBox="0 0 86 16" width="86mm" height="16mm" xmlns="http://www.w3.org/2000/svg">
+  <text x="0" y="2.4" font-size="2.4" fill="#64748B">dispatch order on one worker while both tenants are backlogged</text>
+  <g font-size="2.5" font-weight="600" text-anchor="middle">
+    <g id="rnd">
+      <rect x="0" y="4" width="5.6" height="5.2" rx=".7" fill="#0369A1"/><text x="2.8" y="7.5" fill="#fff">A</text>
+      <rect x="6.2" y="4" width="5.6" height="5.2" rx=".7" fill="#0369A1"/><text x="9" y="7.5" fill="#fff">A</text>
+      <rect x="12.4" y="4" width="5.6" height="5.2" rx=".7" fill="#0369A1"/><text x="15.2" y="7.5" fill="#fff">A</text>
+      <rect x="18.6" y="4" width="5.6" height="5.2" rx=".7" fill="#7DD3FC"/><text x="21.4" y="7.5" fill="#0B1220">B</text>
+    </g>
+    <use href="#rnd" x="28"/><use href="#rnd" x="56"/>
+  </g>
+  <g stroke="#94A3B8" stroke-width=".3"><line x1="26.1" y1="3.4" x2="26.1" y2="9.8"/><line x1="54.1" y1="3.4" x2="54.1" y2="9.8"/></g>
+  <g font-size="2.3" fill="#64748B" text-anchor="middle"><text x="12.1" y="12.3">round 1</text><text x="40.1" y="12.3">round 2</text><text x="68.1" y="12.3">round 3</text></g>
+  <text x="0" y="15.6" font-size="2.3" fill="#334155">A: weight 3, 100,000 queued  ·  B: weight 1, 10 queued  ·  C: nothing ready, skipped</text>
+</svg>
+        </figure>
+        <p class="txt">Each worker runs <b>deficit round robin</b> over tenants with ready lanes: a tenant earns <code>weight</code> credits
+          per round and spends one per dispatch; a tenant with nothing ready is skipped and its credit reset.
+          Endpoints take turns; the oldest lane goes first. Fairness divides <b>dispatch slots</b> (256 per worker), not queue
+          positions, so A's backlog never delays B.</p>
+        <div class="decision" style="margin-top: 1.7mm; padding-top: 1.5mm; padding-bottom: 1.6mm;">
+          <dl>
+            <dt>Rejected</dt><dd>One FIFO (B starves); pools per tenant (idle capacity); priority queues.</dd>
+            <dt>Cost</dt><dd>Fair per worker: a tenant with fewer endpoints than workers gets its share only where they live.</dd>
+          </dl>
+        </div>
+        <div class="box-ok" style="margin-top: 1.7mm;"><span class="h">Measured</span>B's p95 was 174 ms during A's 100,000-event flood; weights 3 : 1 split deliveries 3.00 : 1.</div>
+      </section>
+      <section>
+        <h2><span class="n">06</span>Ownership and stale-worker fencing</h2>
+        <figure style="margin-bottom: 1.4mm;">
+<svg viewBox="0 0 86 30" width="86mm" height="30mm" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="hatch" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.6" stroke="#CBD5E1" stroke-width=".55"/></pattern>
+    <marker id="arR" viewBox="0 0 6 6" refX="5.2" refY="3" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0.4 L5.6,3 L0,5.6 z" fill="#B91C1C"/></marker>
+  </defs>
+  <!-- t = 0 at x = 17, 4 mm per second -->
+  <rect x="57" y="3.2" width="8" height="22.2" fill="#FFF3DC"/>
+  <text x="61" y="2.4" font-size="2.25" fill="#B45309" text-anchor="middle" font-weight="600">gap ≥ 2 s</text>
+  <g font-size="2.45" font-weight="600" fill="#0F172A"><text x="0" y="8.4">worker-1</text><text x="0" y="15.9">lease row</text><text x="0" y="23.4">worker-2</text></g>
+  <rect x="17" y="5.6" width="10" height="3.6" rx=".6" fill="#0369A1"/><text x="22" y="8.1" font-size="2.25" fill="#fff" text-anchor="middle">owner</text>
+  <rect x="27" y="5.6" width="42" height="3.6" fill="url(#hatch)" stroke="#CBD5E1" stroke-width=".2"/>
+  <rect x="36" y="5.9" width="13" height="3" rx=".5" fill="#fff"/><text x="42.5" y="8.1" font-size="2.25" fill="#64748B" text-anchor="middle">frozen</text>
+  <line x1="57" y1="4.6" x2="57" y2="10.2" stroke="#B45309" stroke-width=".5"/>
+  <rect x="69" y="5.6" width="12" height="3.6" rx=".6" fill="#fff" stroke="#B91C1C" stroke-width=".3"/><text x="75" y="8.1" font-size="2.25" fill="#B91C1C" text-anchor="middle">wakes</text>
+  <rect x="17" y="13.1" width="48" height="3.6" rx=".6" fill="#E6F2FB" stroke="#0369A1" stroke-width=".25"/>
+  <text x="30" y="15.6" font-size="2.25" fill="#0369A1" class="svg-mono">epoch 7, owner worker-1</text>
+  <circle cx="17.8" cy="14.9" r=".7" fill="#0369A1"/><circle cx="25" cy="14.9" r=".7" fill="#0369A1"/>
+  <rect x="65.3" y="13.1" width="15.7" height="3.6" rx=".6" fill="#0EA5E9"/><text x="73.2" y="15.6" font-size="2.25" fill="#fff" text-anchor="middle" class="svg-mono">epoch 8</text>
+  <rect x="65.3" y="20.6" width="15.7" height="3.6" rx=".6" fill="#0EA5E9"/><text x="73.2" y="23.1" font-size="2.25" fill="#fff" text-anchor="middle">owner</text>
+  <path d="M75,9.6 V12.6" stroke="#B91C1C" stroke-width=".4" stroke-dasharray=".7 .5" marker-end="url(#arR)"/>
+  <g font-size="2.05" font-weight="600" fill="#fff" text-anchor="middle" class="svg-mono">
+    <circle cx="27" cy="11.1" r="1.45" fill="#0F172A"/><text x="27" y="11.85">1</text>
+    <circle cx="57" cy="11.1" r="1.45" fill="#B45309"/><text x="57" y="11.85">2</text>
+    <circle cx="62.8" cy="18.6" r="1.45" fill="#0F172A"/><text x="62.8" y="19.35">3</text>
+    <circle cx="78.6" cy="11.1" r="1.45" fill="#B91C1C"/><text x="78.6" y="11.85">4</text>
+  </g>
+  <line x1="17" y1="26.4" x2="81" y2="26.4" stroke="#94A3B8" stroke-width=".25"/>
+  <g font-size="2.25" fill="#64748B" text-anchor="middle">
+    <text x="17" y="29.1">0</text><text x="25" y="29.1">2</text><text x="33" y="29.1">4</text><text x="41" y="29.1">6</text><text x="49" y="29.1">8</text><text x="57" y="29.1">10</text><text x="65" y="29.1">12</text><text x="73" y="29.1">14</text><text x="82" y="29.1">16 s</text>
+  </g>
+</svg>
+        </figure>
+        <ol class="marks">
+          <li><span class="m">1</span>Worker-1 freezes after its last renewal, sent at t = 2 s.</li>
+          <li><span class="m" style="background: var(--warn)">2</span>Its local deadline, 2 + TTL 10 − margin 2 = 10 s: it stops sending.</li>
+          <li><span class="m">3</span>The lease expires at ≈ 12 s; worker-2 takes it (epoch 8) and resumes at <code>head_seq</code>.</li>
+          <li><span class="m" style="background: #B91C1C">4</span>Worker-1 wakes. Acks lock the lease row <code>FOR SHARE</code> and check the epoch: 7 ≠ 8, nothing is recorded.</li>
+        </ol>
+        <div class="decision" style="margin-top: 1.7mm; padding-top: 1.5mm; padding-bottom: 1.6mm;">
+          <dl>
+            <dt>Rejected</dt><dd>Leases per lane (millions of rows) or per tenant (unbalanced); hashing keys to workers without fencing (two owners mid-rebalance).</dd>
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <!-- deploy + DLQ -->
+    <div class="cols" style="grid-template-columns: 1fr 1fr;">
+      <section>
+        <h2><span class="n">07</span>Rolling deploy and crash recovery</h2>
+        <figure style="margin-bottom: 1.6mm;">
+<svg viewBox="0 0 86 27" width="86mm" height="27mm" xmlns="http://www.w3.org/2000/svg">
+  <marker id="ch" viewBox="0 0 6 6" refX="5.2" refY="3" markerWidth="2.8" markerHeight="2.8" orient="auto"><path d="M0,0.4 L5.6,3 L0,5.6 z" fill="#64748B"/></marker>
+  <g font-size="2.28" fill="#334155" text-anchor="middle">
+    <rect x="0" y="0" width="15.8" height="12.4" rx="1" fill="#F0F8FE" stroke="#0369A1" stroke-width=".3"/>
+    <text x="7.9" y="3.3" font-size="2.2" font-weight="600" fill="#0369A1" class="svg-mono">SIGTERM</text>
+    <text x="7.9" y="6.6">not ready,</text><text x="7.9" y="9.4">stop dispatch</text>
+    <rect x="17.5" y="0" width="15.8" height="12.4" rx="1" fill="#F8FAFC" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="25.4" y="3.3" font-size="2.2" font-weight="600" fill="#0369A1" class="svg-mono">2</text>
+    <text x="25.4" y="6.6">drain in-flight</text><text x="25.4" y="9.4">≤ 20 s</text>
+    <rect x="35" y="0" width="15.8" height="12.4" rx="1" fill="#F8FAFC" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="42.9" y="3.3" font-size="2.2" font-weight="600" fill="#0369A1" class="svg-mono">3</text>
+    <text x="42.9" y="6.6">ack 2xx only,</text><text x="42.9" y="9.4">epoch-fenced</text>
+    <rect x="52.5" y="0" width="15.8" height="12.4" rx="1" fill="#F8FAFC" stroke="#94A3B8" stroke-width=".3"/>
+    <text x="60.4" y="3.3" font-size="2.2" font-weight="600" fill="#0369A1" class="svg-mono">4</text>
+    <text x="60.4" y="6.6">release each</text><text x="60.4" y="9.4">idle endpoint</text>
+    <rect x="70" y="0" width="16" height="12.4" rx="1" fill="#EEFBF4" stroke="#047857" stroke-width=".3"/>
+    <text x="78" y="3.3" font-size="2.2" font-weight="600" fill="#047857" class="svg-mono">5</text>
+    <text x="78" y="6.6">peer: epoch+1,</text><text x="78" y="9.4">resume at head</text>
+  </g>
+  <text x="0" y="16.2" font-size="2.35" fill="#64748B">timeouts nest, so a draining worker never outlives its own deadline</text>
+  <g font-size="2.25">
+    <rect x="0" y="17.4" width="84" height="2.2" rx=".5" fill="#E2E8F0"/><text x="83" y="19.1" text-anchor="end" fill="#334155">Docker grace 30 s</text>
+    <rect x="0" y="19.9" width="56" height="2.2" rx=".5" fill="#BAE0F7"/><text x="55" y="21.6" text-anchor="end" fill="#0B1220">drain 20 s</text>
+    <rect x="0" y="22.4" width="42" height="2.2" rx=".5" fill="#7DC4EC"/><text x="41" y="24.1" text-anchor="end" fill="#0B1220">HTTP timeout 15 s</text>
+    <rect x="0" y="24.9" width="28" height="2.1" rx=".5" fill="#0369A1"/><text x="27" y="26.55" text-anchor="end" fill="#fff">slow partner 10 s</text>
+  </g>
+</svg>
+        </figure>
+        <ul class="dots">
+          <li><b>Graceful:</b> a peer takes over in about 0.5 s at <code>head_seq</code>, which moves only on a committed ack. <code>deploy/rollout.sh</code> replaces both workers, then the api.</li>
+          <li><b><code>kill -9</code>:</b> the lease expires after 10 s; the peer resends unacked heads with their original IDs.</li>
+        </ul>
+      </section>
+      <section>
+        <h2><span class="n">08</span>DLQ and ordered replay</h2>
+        <figure style="margin-bottom: 1.6mm;">
+<svg viewBox="0 0 86 16.4" width="86mm" height="16.4mm" xmlns="http://www.w3.org/2000/svg">
+  <marker id="ar3" viewBox="0 0 6 6" refX="5.2" refY="3" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0.4 L5.6,3 L0,5.6 z" fill="#334155"/></marker>
+  <text x="0" y="2.4" font-size="2.4" fill="#64748B">lane (endpoint, <tspan class="svg-mono" font-size="2.25">order-42</tspan>) after the 8th failed attempt</text>
+  <rect x="0" y="4" width="49" height="8.6" rx="1" fill="#FFF8EB" stroke="#F5D49A" stroke-width=".3"/>
+  <text x="1.4" y="6.5" font-size="2.05" font-weight="600" fill="#B45309" letter-spacing=".12">PARKED</text>
+  <g font-size="2.35" text-anchor="middle">
+    <rect x="1.4" y="7.4" width="14.5" height="4.2" rx=".6" fill="#fff" stroke="#B45309" stroke-width=".3"/><text x="8.65" y="10.3" fill="#B45309">paid ✗ ×8</text>
+    <rect x="17.2" y="7.4" width="14.5" height="4.2" rx=".6" fill="#fff" stroke="#94A3B8" stroke-width=".3"/><text x="24.45" y="10.3" fill="#334155">shipped</text>
+    <rect x="33" y="7.4" width="14.5" height="4.2" rx=".6" fill="#fff" stroke="#94A3B8" stroke-width=".3" stroke-dasharray=".8 .5"/><text x="40.25" y="10.3" fill="#334155">delivered</text>
+  </g>
+  <text x="40.25" y="15.3" font-size="2.25" fill="#64748B" text-anchor="middle">arrives later, joins</text>
+  <line x1="50" y1="9.5" x2="56.4" y2="9.5" stroke="#334155" stroke-width=".35" marker-end="url(#ar3)"/>
+  <text x="53.4" y="14.6" font-size="2.15" fill="#334155" text-anchor="middle" class="svg-mono">replay</text>
+  <g font-size="2.35" text-anchor="middle">
+    <rect x="57" y="7.4" width="9" height="4.2" rx=".6" fill="#047857"/><text x="61.5" y="10.3" fill="#fff">paid</text>
+    <rect x="67" y="7.4" width="9.4" height="4.2" rx=".6" fill="#047857"/><text x="71.7" y="10.3" fill="#fff">shipped</text>
+    <rect x="77.4" y="7.4" width="8.6" height="4.2" rx=".6" fill="#047857"/><text x="81.7" y="10.3" fill="#fff">deliv.</text>
+  </g>
+  <text x="71.5" y="15.3" font-size="2.25" fill="#047857" text-anchor="middle">delivered in seq order</text>
+</svg>
+        </figure>
+        <ul class="dots">
+          <li><b>Retries</b> back off exponentially with full jitter (base 1 s, cap 5 min; 250 ms and 30 s in the demo). After <b>N = 8</b> failures the lane is <b>parked</b>.</li>
+          <li><b>The DLQ is a lane state:</b> one row update parks the head and every later event for the key, including later arrivals. <code>POST /v1/dlq/replay</code> un-parks it.</li>
+          <li><b>Rejected:</b> a separate DLQ table (later events slip past). <b>Cost:</b> a parked key waits for a replay.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- failure modes -->
+    <section>
+      <h2><span class="n">09</span>What can fail, and how it is handled <span class="req">Required</span></h2>
+      <table>
+        <colgroup><col style="width: 25mm"><col><col style="width: 44mm"><col style="width: 26mm"></colgroup>
+        <thead><tr><th>Failure</th><th>Handling</th><th>What still holds</th><th>Tested by</th></tr></thead>
+        <tbody>
+          <tr><td class="what">5xx or timeout</td><td>Only that lane waits; backoff with full jitter; parked after 8 attempts</td><td>Other keys flow; order holds</td><td class="test"><code>per-key-order</code></td></tr>
+          <tr><td class="what">429 + Retry-After</td><td>Endpoint paused until the given time, saved to the database; not an attempt</td><td>A new owner honours the pause</td><td class="test"><code>retry-after</code></td></tr>
+          <tr><td class="what">Partner flapping</td><td>5 failures in 10 s open the breaker for 30 s, then one probe: a real lane head</td><td>Order holds; no attempts used</td><td class="test"><code>circuit-breaker</code></td></tr>
+          <tr><td class="what">Partner slow (10 s)</td><td>15 s HTTP timeout; <code>max_in_flight</code> caps one endpoint's slots</td><td>Other endpoints keep their slots</td><td class="test"><code>mixed-partners</code></td></tr>
+          <tr><td class="what">One tenant floods</td><td>DRR serves every other tenant with ready work in each round</td><td>Other tenants' latency unaffected</td><td class="test"><code>noisy-neighbour</code></td></tr>
+          <tr><td class="what">Worker SIGTERM</td><td>Drain; fenced ack of 2xx only; release; peer resumes at <code>head_seq</code></td><td>No loss</td><td class="test"><code>rolling-deploy</code></td></tr>
+          <tr><td class="what">Worker <code>kill -9</code></td><td>Lease expires after 10 s; a peer resends the unacked heads</td><td>No loss; duplicates keep their ID</td><td class="test"><code>kill-worker</code></td></tr>
+          <tr><td class="what">Worker frozen</td><td>Stops sending at its local deadline; its acks fail the epoch check</td><td>No send or ack on a stale lease</td><td class="test"><code>zombie-worker</code></td></tr>
+          <tr><td class="what">PostgreSQL restart</td><td>api answers 503; producers retry with the same idempotency keys</td><td>Workers resume from committed state</td><td class="test"><code>postgres-restart</code></td></tr>
+        </tbody>
+      </table>
+      <p class="small-note">Each row is a harness scenario run against the live stack. The checker sees only what producers were told (<code>202</code>) and what the mock partners received:
+        no loss, no seq <i>s</i> sent before <i>s</i>−1 got a 2xx, duplicates keep their ID, every signature verifies. It is itself tested against planted violations.</p>
+    </section>
+
+    <!-- left out + trade-offs -->
+    <div class="cols" style="grid-template-columns: 1.06fr 1fr;">
+      <section>
+        <h2><span class="n">10</span>Left out on purpose <span class="req">Required</span></h2>
+        <table>
+          <colgroup><col style="width: 23mm"><col style="width: 31mm"><col></colgroup>
+          <thead><tr><th>Left out</th><th>Why</th><th>Risk that remains</th></tr></thead>
+          <tbody>
+            <tr><td class="what">Exactly-once</td><td>Impossible over plain HTTP</td><td>Partners deduplicate on <code>X-Delivery-Id</code></td></tr>
+            <tr><td class="what">PostgreSQL HA</td><td>Failover testing doesn't fit 24 h</td><td>A lost primary stops ingest and delivery until it returns</td></tr>
+            <tr><td class="what">Global fairness</td><td>Per-worker DRR needs no coordinator</td><td>Share only where a tenant's endpoints live (05)</td></tr>
+            <tr><td class="what">Key-aware breaker</td><td>One breaker per endpoint is simpler</td><td>One poison key can open it until the key parks</td></tr>
+            <tr><td class="what">KMS, retention</td><td>Not needed for the hard core</td><td>Secrets in plain form; delivered rows grow</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2><span class="n">11</span>Trade-offs in one place</h2>
+        <table>
+          <colgroup><col style="width: 25mm"><col><col></colgroup>
+          <thead><tr><th>Chose</th><th>Gained</th><th>Paid</th></tr></thead>
+          <tbody>
+            <tr><td class="what">PostgreSQL as broker</td><td>Per-key state in transactions</td><td>Throughput ceiling; single point of failure</td></tr>
+            <tr><td class="what">One in flight per lane</td><td>Strict per-key order</td><td>A round trip per event per key</td></tr>
+            <tr><td class="what">Leases + epoch</td><td>One sender per lane; fenced acks</td><td>Crash takeover waits one TTL (10 s)</td></tr>
+            <tr><td class="what">DRR per worker</td><td>Fair whatever the backlog</td><td>Fair per worker, not globally</td></tr>
+            <tr><td class="what">At least once</td><td>No loss, provable from outside</td><td>Partners must deduplicate</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <div class="foot"><span>Headway · Design document</span><span>Results of every scenario in 09: <code>docs/evidence/scorecard.md</code></span><span class="pg">2 / 2</span></div>
+</section>
+
+<script>
+// Layout check used by render.sh: reports content that spills past the footer area or out of its box.
+document.fonts.ready.then(() => {
+  const out = [];
+  const mm = px => (px * 25.4 / 96).toFixed(1);
+  document.querySelectorAll('.page').forEach((pg, i) => {
+    const c = pg.querySelector('.content');
+    if (c.scrollHeight > c.clientHeight + 1) out.push(`page ${i + 1}: content needs ${mm(c.scrollHeight)}mm, has ${mm(c.clientHeight)}mm`);
+    else {
+      const kids = [...c.children]; const gap = parseFloat(getComputedStyle(c).rowGap);
+      const used = kids.reduce((a, k) => a + k.getBoundingClientRect().height, 0) + gap * (kids.length - 1);
+      out.push(`page ${i + 1}: ${mm(c.clientHeight - used)}mm spare`);
+    }
+    pg.querySelectorAll('.content > *').forEach((el, j) => {
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`page ${i + 1} block ${j} too wide`);
+      if (location.hash === '#measure') out.push(`p${i + 1}.${j} ${mm(el.getBoundingClientRect().height)}` +
+        (el.classList.contains('cols') ? ' [' + [...el.children].map(c => mm(c.scrollHeight)).join(' | ') + ']' : ''));
+    });
+  });
+  const fonts = [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).filter((v, i, a) => a.indexOf(v) === i);
+  document.body.setAttribute('data-check', JSON.stringify({ report: out, fonts }));
+});
+</script>
+</body>
+</html>

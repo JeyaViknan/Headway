@@ -1,147 +1,239 @@
 # Headway: design
 
+> **The primary design document is [DESIGN.pdf](../DESIGN.pdf)** (two A4 pages). This page carries the
+> same content for reading on GitHub, with Mermaid diagrams in place of the PDF's drawings. Mechanics
+> and parameters are in [design-notes.md](design-notes.md); measured results are in
+> [evidence/](evidence/README.md).
+
 Headway delivers order, payment and shipment events from about 30 tenants to about 200 partner
-endpoints: signed, in order per key, fairly across tenants, and without loss across deploys. This
-document covers the decisions and their trade-offs; mechanics and parameters are in
-[design-notes.md](design-notes.md), measured results in [evidence/](evidence/README.md).
+webhooks, signed and in order per key. One Go binary runs as the `api` and the `worker`s; PostgreSQL
+is both store and broker. It is built around the brief's four hard problems:
 
-## 1. Assumptions
+| Hard core | How Headway answers it |
+|---|---|
+| 1. Order vs. parallelism | One delivery in flight per **lane** (endpoint, key), so a failing key blocks only itself |
+| 2. Fairness on a shared broker | **Deficit round robin** over tenants splits each worker's dispatch slots by weight, whatever the backlog |
+| 3. Handover without loss | **Leases fenced by an epoch:** drain, ack only 2xx, resume at `head_seq` |
+| 4. "Why is tenant B slow?" | `GET /v1/tenants/{id}/why` ranks the causes holding B's events, with evidence |
 
-- **Order means acceptance order, per (endpoint, partition key).** A producer waits for `202`
-  before sending the next event for a key. Each endpoint progresses on its own.
-- **Success is HTTP 2xx**; partners deduplicate on `X-Delivery-Id` (delivery is at-least-once).
-- **One Postgres instance**, synchronous commit, no HA. Load: 30 tenants, 200 endpoints,
-  100k-event bursts from one tenant, a few thousand deliveries per second.
+## 01 Assumptions
 
-## 2. The hard core
+- **Order** is acceptance order per (endpoint, partition key); a producer waits for `202` before the
+  next event for a key.
+- **Success** is any 2xx; delivery is at-least-once and partners deduplicate on `X-Delivery-Id`.
+- **One PostgreSQL 17**, no HA. **Load:** 30 tenants, 200 endpoints, 100k-event bursts, a few
+  thousand deliveries/s.
+- **Partners** may be slow, flapping or rate-limited; **workers** may be stopped, killed or frozen.
 
-1. **Per-key order against parallel delivery**, without one failing key blocking any other.
-2. **Weighted fair scheduling over a shared broker**, so one tenant's backlog cannot starve others.
-3. **Handing work over** on a deploy, a crash or a frozen worker without losing or reordering.
-4. **Answering "why is tenant B slow right now?"**
+> **Decision · storage: PostgreSQL is both the store and the broker.**
+> *Why:* the hard state is per key (lane heads, retry times, parked keys, owners). As rows and
+> transactions, nothing is "in the database but not the broker".
+> *Rejected:* Kafka orders by partition, not key; timers and parked keys would still need a database.
+> *Cost:* a throughput ceiling and a single point of failure.
 
-## 3. Components
+## 02 Components
 
 ```mermaid
 flowchart TB
-    prod([producers]) -- "POST /v1/events" --> api["api<br/>ingest, admin, why"]
-    api -- "one transaction:<br/>event + lanes + deliveries" --> pg[("Postgres<br/>store and broker")]
-    pg <-- "lease, poll ready lanes,<br/>fenced acks" --> w1["worker-1"]
-    pg <-- "lease, poll ready lanes,<br/>fenced acks" --> w2["worker-2"]
-    w1 -- "signed POST" --> partners([partner endpoints])
-    w2 -- "signed POST" --> partners
-    api -. "/metrics" .-> prom[prometheus]
-    w1 -. "/metrics" .-> prom
-    w2 -. "/metrics" .-> prom
-    prom -.-> graf[grafana]
+    prod([producers: tenant services]) -- "POST /v1/events<br/>idempotency key" --> api["api<br/>ingest · admin · /why<br/>stateless; 202 = committed"]
+    api -- "one transaction:<br/>event + lane + delivery" --> pg[("PostgreSQL 17<br/>store and broker<br/>lanes · deliveries · leases")]
+    pg <-- "lease + epoch (renew 2 s, TTL 10 s)<br/>poll every 100 ms · fenced acks, group commit" --> wk
+    subgraph wk["worker × 2: owns a share of the endpoints; one goroutine holds all scheduling state"]
+        direction LR
+        leases["leases<br/>acquire, renew<br/>local deadline"]
+        acker["acker<br/>group commit<br/>epoch check"]
+        sched["scheduler<br/>DRR by weight<br/>oldest lane first"] --> gate["gate<br/>token bucket<br/>429 · breaker"] --> send["senders<br/>HMAC-signed<br/>15 s timeout"]
+        send -. "results" .-> acker
+    end
+    send -- "X-Signature · X-Delivery-Id · X-Sequence" --> partners([partners: ~200 webhooks])
+    harness["harness/ (separate Go module)<br/>load generator · mock partners<br/>ledger + invariant checker"] -. "plays producer and partners" .-> prod
+    api -. "/metrics" .-> prom[Prometheus] --> graf["Grafana<br/>per-tenant latency, why"]
+    wk -. "/metrics" .-> prom
 ```
 
-One binary, three roles (`api`, `worker`, `migrate`). The API is stateless and a worker's state
-can be rebuilt from Postgres. In a worker, one scheduler goroutine owns all scheduling state (no
-locks), senders make the HTTP calls, and one acker group-commits results. The harness is a
-separate module that never imports service code.
+**Key rotation:** `X-Signature: v1=…, v2=…` has one HMAC-SHA256 of `delivery_id.timestamp.body` per
+live (non-retired) key in `endpoint_keys`; both sign during a rotation, so a partner can switch
+secrets at any time.
 
-## 4. Decisions
+## 03 Data model
 
-**4.1 Postgres is store and broker.** The hard state is per key: lane heads, retry timers, parked
-keys, ordered replay, ownership. Those are rows and transactions, and one durable system has no
-"in the database but not the broker" gap. *Rejected:* Kafka orders by partition, not key (one
-failing key blocks its partition) and would still need a database for parked keys and timers.
-*Cost:* one Postgres is the throughput ceiling and a single point of failure.
-
-**4.2 Lanes: one delivery in flight per (endpoint, key).** A lane is two counters, `next_seq`
-(tail) and `head_seq` (next to deliver). Accept increments `next_seq` under the lane's row lock, in
-the same transaction, so sequence numbers are dense and *k+1* is never visible before *k*. The
-next event goes out only after the previous ack **commits**. Parallelism comes from many lanes;
-head-of-line blocking stays inside one. *Rejected:* a global auto-increment ID, handed out before
-commit, so event 11 can be visible before event 10. *Cost:* one round trip per event per key.
-
-**4.3 Endpoint leases fenced by an epoch.** The epoch rises on every change of owner. Each ack
-transaction locks the lease row and checks owner and epoch, so a worker that lost its lease cannot
-ack; it also stops sending at a local deadline that ends before the stored expiry. On SIGTERM a
-worker stops dispatching, finishes in-flight requests, acks only 2xx and releases each endpoint
-once idle; a peer resumes at `head_seq`. After `kill -9` the lease expires (10 s) and the unacked
-head is resent with its original delivery ID. *Rejected:* leases per lane (millions of rows), per
-tenant (unbalanced), or hashing keys to workers without fencing (two owners during a rebalance).
-*Cost:* a crash takeover waits one lease TTL.
-
-**4.4 Deficit round robin over tenants.** Fairness divides a worker's dispatch slots. Each round a
-backlogged tenant earns `weight` credits and spends one per dispatch; a tenant with nothing
-eligible is skipped and its credit reset, so no capacity idles and nobody saves up credit.
-Endpoints take turns within a tenant, oldest lane first. *Rejected:* a worker pool per tenant
-(wastes capacity), priority queues (starvation). *Cost:* fairness is per worker, so a tenant with
-fewer endpoints than workers gets its share only where its endpoints live.
-
-**4.5 The DLQ is a lane state.** After 8 failed attempts the lane is parked: its head and every
-later event for that key at that endpoint, including later arrivals. Replay un-parks it and the
-backlog delivers in order. *Rejected:* a separate DLQ table, where later events slip past the
-failed one. *Cost:* a parked key waits for a replay, by design.
-
-**4.6 One gate per endpoint.** A token bucket (a new owner starts empty), a Retry-After pause saved
-to the database, and a breaker (5 failures in 10 s, open 30 s, then one probe that is a real lane
-head, so order holds). Retries use exponential backoff with full jitter. *Cost:* the breaker counts
-all keys, so one poison key can open it until the key parks.
-
-**4.7 Rotation signs with both keys.** `X-Signature: v1=…, v2=…` carries one HMAC-SHA256 of
-`delivery_id.timestamp.body` per signing key, so during a rotation a partner switches secrets
-whenever it likes.
-
-**4.8 "Why is B slow?" is an API.** `GET /v1/tenants/{id}/why` ranks causes (DLQ, open circuit,
-partner 429, retrying, slow partner, own rate limit, no owner, disabled, fair share, backlog) by how
-many of B's events each holds up, with evidence. Grafana shows the same per tenant.
-
-## 5. Data model
+```mermaid
+erDiagram
+    tenants ||--o{ endpoints : owns
+    tenants ||--o{ events : sends
+    endpoints ||--o{ endpoint_keys : "signs with"
+    endpoints ||--|| endpoint_leases : "owned through"
+    endpoints ||--o{ lanes : has
+    lanes ||--o{ deliveries : "seq 1..n"
+    events ||--o{ deliveries : "fans out to"
+    deliveries ||--o{ attempts : "audit row per HTTP attempt"
+    workers ||--o{ endpoint_leases : holds
+    lanes {
+        text endpoint_id UK
+        text partition_key UK
+        text state "idle, ready or parked"
+        bigint head_seq "next to deliver"
+        bigint next_seq "next to hand out"
+        timestamptz ready_at
+        int attempts
+    }
+    endpoint_leases {
+        text endpoint_id PK
+        text owner "worker id"
+        bigint epoch "fencing token"
+        timestamptz expires_at
+    }
+    deliveries {
+        bigint id PK "the X-Delivery-Id"
+        bigint lane_id UK
+        bigint seq UK
+        bigint event_id FK
+    }
+    events {
+        bigint id PK
+        text tenant_id
+        text partition_key
+        text idempotency_key "unique per tenant"
+    }
+```
 
 | Table | Holds |
 |---|---|
-| `events` | tenant, partition key, type, payload, idempotency key (unique per tenant) |
-| `lanes` | (endpoint, key): `idle`/`ready`/`parked`, `head_seq`, `next_seq`, `ready_at`, attempts |
-| `deliveries` | one per (event, endpoint): the delivery ID partners see, lane, seq |
-| `endpoint_leases` | owner, epoch, expires_at |
-| `endpoints`, `endpoint_keys` | URL, rate, in-flight cap, saved pause and breaker; versioned secrets |
-| `tenants`, `workers`, `attempts` | weight; heartbeats; one audit row per HTTP attempt |
+| `tenants` | id, weight 1–1000, API key hash |
+| `endpoints` | tenant, URL, event types, rate, burst, `max_in_flight`, saved pause and circuit state |
+| `endpoint_keys` | (endpoint, version) → secret, state `active` / `retiring` / `retired` |
+| `events` | tenant, partition key, type, payload; unique (tenant, idempotency key) |
+| `lanes` | unique (endpoint, key); `idle` / `ready` / `parked`; `head_seq ≤ next_seq`; `ready_at`, attempts |
+| `endpoint_leases` | owner, **epoch** (the fencing token), `expires_at` |
+| `deliveries` | `id` = `X-Delivery-Id`; unique (lane, seq); event |
+| `attempts`, `workers` | one audit row per HTTP attempt; worker version, heartbeat, draining |
 
-"In flight" is never stored; it lives in the owner's memory, so a crash leaves nothing to clean up.
+In-flight state is never stored: it lives in the owning worker's memory, so a crash leaves nothing
+to clean up.
 
-## 6. Consistency model and guarantee
+## 04 Ordering and consistency
 
-- **Accept** is one transaction; `202` means committed. A repeated idempotency key returns the
-  original IDs.
-- **At least once:** every accepted event reaches every subscribed endpoint, or sits in the DLQ.
-- **Order:** per (endpoint, key), one at a time, in acceptance order.
-- **Duplicates** happen only after a crash, a timeout after the partner got the request, or a lease
-  lost between send and ack. A duplicate is the lane's latest unacked event with its original
-  delivery ID, so a partner never sees an older event after a newer one.
-- **Residual risk:** a frozen worker's last request, delayed in the network past the new owner's
-  next send. A dense `X-Sequence` on every delivery lets partners drop `seq ≤ last seen`.
+A lane is a queue described by two counters. For example, with seqs 1–2 delivered, 3 in flight and
+4–5 waiting, `head_seq = 3` and `next_seq = 6`.
 
-## 7. Failure modes
+- **Accept is one transaction:** the event, `next_seq + 1` under the lane's row lock, and a delivery
+  row per endpoint. `202` means committed; a repeated idempotency key returns the original IDs.
+- **Seqs are dense per lane,** so *k*+1 is never visible before *k*. A global ID can't promise that:
+  it is handed out before commit.
+- **One delivery in flight per lane.** The next is read only after the previous ack commits; the
+  ack checks owner and epoch, then advances `head_seq`.
 
-| Failure | Handling |
-|---|---|
-| Partner 5xx or timeout | Only that lane waits; backoff with jitter; parked after 8 attempts |
-| Partner 429 + Retry-After | Endpoint paused that long, saved to the DB; not an attempt |
-| Partner flapping | Breaker opens for 30 s, then one probe; success closes it |
-| Partner slow (10 s) | 15 s timeout; `max_in_flight` stops it taking every slot |
-| Worker SIGTERM | Drain and hand over; timeouts nest 10 s < 15 s HTTP < 20 s drain < 30 s Docker |
-| Worker `kill -9` | Lease expires in 10 s; a peer resends unacked heads with the same IDs |
-| Worker frozen | Acks fail the epoch check; it stops sending at its local deadline |
-| Postgres restart | API returns 503, producers retry with idempotency keys; workers resume from committed state |
+> **Guarantee.** At least once to every subscribed endpoint, or held in the DLQ; order per
+> (endpoint, key) is acceptance order. A duplicate follows only a crash, a timeout or a lost lease,
+> and keeps its `X-Delivery-Id`.
 
-## 8. Left out on purpose
+> **Residual risk.** A frozen worker's last request, delayed past the new owner's next send, could
+> arrive out of order. `X-Sequence` is dense per (endpoint, key), so a partner can drop any
+> `seq ≤ last seen`.
 
-| Left out | Risk that remains |
-|---|---|
-| Exactly-once delivery | Impossible over HTTP; partners deduplicate on delivery ID |
-| Postgres HA | A lost primary stops ingest and delivery until it returns |
-| Global fairness across workers | See 4.4 |
-| KMS for signing secrets | Secrets sit in Postgres in plain form |
-| Key-aware circuit breaker | One poison key can open its endpoint's breaker |
-| Retention and partitioning | Delivered rows grow until a cleanup job exists |
+## 05 Weighted fair scheduling
 
-## 9. How it is checked
+Dispatch order on one worker while both tenants are backlogged (A: weight 3, 100,000 queued;
+B: weight 1, 10 queued; C: nothing ready, skipped): `A A A B | A A A B | A A A B`.
 
-The harness records every `202` and every request the mock partners receive, then checks from the
-partner's side: nothing lost, no request for seq *s* before *s−1* got a 2xx, duplicates keep their
-delivery ID, every signature verifies. The checker is tested against planted violations. Results
-of every level, the chaos scenarios and the CI gates are in [evidence/](evidence/README.md).
+Each worker runs **deficit round robin** over tenants with ready lanes: a tenant earns `weight`
+credits per round and spends one per dispatch; a tenant with nothing ready is skipped and its credit
+reset. Endpoints take turns; the oldest lane goes first. Fairness divides **dispatch slots** (256 per
+worker), not queue positions, so A's backlog never delays B.
+
+- *Rejected:* one FIFO (B starves); pools per tenant (idle capacity); priority queues.
+- *Cost:* fair per worker: a tenant with fewer endpoints than workers gets its share only where they
+  live.
+- *Measured:* B's p95 was 174 ms during A's 100,000-event flood; weights 3 : 1 split deliveries
+  3.00 : 1 ([scorecard](evidence/scorecard.md)).
+
+## 06 Ownership and stale-worker fencing
+
+```mermaid
+sequenceDiagram
+    participant W1 as worker-1
+    participant DB as lease row
+    participant W2 as worker-2
+    W1->>DB: renew at t = 2 s (epoch 7, expires_at ≈ 12 s)
+    Note over W1: 1. frozen after its last renewal
+    Note over W1: 2. t = 10 s: local deadline 2 + TTL 10 − margin 2, stops sending
+    W2->>DB: 3. t ≈ 12 s: lease expired, take it (epoch 8)
+    Note over W2: resume at head_seq
+    Note over W1: 4. wakes
+    W1-xDB: ack under epoch 7: refused (7 ≠ 8), nothing recorded
+```
+
+Every ack locks the lease row `FOR SHARE` and checks owner and epoch, so a takeover waits for an ack
+in progress and a stale owner records nothing. The local deadline always ends before the stored
+expiry, leaving a gap of at least 2 s in which nobody sends.
+
+- *Rejected:* leases per lane (millions of rows) or per tenant (unbalanced); hashing keys to workers
+  without fencing (two owners mid-rebalance).
+
+## 07 Rolling deploy and crash recovery
+
+On SIGTERM a worker: **1.** marks itself not ready and stops dispatching; **2.** drains in-flight
+requests (≤ 20 s); **3.** acks 2xx only, fenced by epoch; **4.** releases each endpoint once it is
+idle; **5.** a peer takes it (epoch + 1) and resumes at the head.
+
+Timeouts nest, so a draining worker never outlives its own deadline: slow partner 10 s < HTTP
+timeout 15 s < drain 20 s < Docker grace 30 s.
+
+- **Graceful:** a peer takes over in about 0.5 s at `head_seq`, which moves only on a committed ack.
+  `deploy/rollout.sh` replaces both workers, then the api.
+- **`kill -9`:** the lease expires after 10 s; the peer resends unacked heads with their original IDs.
+
+## 08 DLQ and ordered replay
+
+```mermaid
+flowchart LR
+    subgraph parked["lane (endpoint, order-42): PARKED after the 8th failed attempt"]
+        direction LR
+        p1["paid ✗ ×8"] --- p2[shipped] --- p3["delivered<br/>(arrives later, joins)"]
+    end
+    parked -- "POST /v1/dlq/replay" --> r1[paid] --> r2[shipped] --> r3[delivered]
+```
+
+- **Retries** back off exponentially with full jitter (base 1 s, cap 5 min; 250 ms and 30 s in the
+  demo). After **N = 8** failures the lane is **parked**.
+- **The DLQ is a lane state:** one row update parks the head and every later event for the key,
+  including later arrivals. `POST /v1/dlq/replay` un-parks it.
+- *Rejected:* a separate DLQ table (later events slip past). *Cost:* a parked key waits for a replay.
+
+## 09 What can fail, and how it is handled
+
+| Failure | Handling | What still holds | Tested by |
+|---|---|---|---|
+| 5xx or timeout | Only that lane waits; backoff with full jitter; parked after 8 attempts | Other keys flow; order holds | `per-key-order` |
+| 429 + Retry-After | Endpoint paused until the given time, saved to the database; not an attempt | A new owner honours the pause | `retry-after` |
+| Partner flapping | 5 failures in 10 s open the breaker for 30 s, then one probe: a real lane head | Order holds; no attempts used | `circuit-breaker` |
+| Partner slow (10 s) | 15 s HTTP timeout; `max_in_flight` caps one endpoint's slots | Other endpoints keep their slots | `mixed-partners` |
+| One tenant floods | DRR serves every other tenant with ready work in each round | Other tenants' latency unaffected | `noisy-neighbour` |
+| Worker SIGTERM | Drain; fenced ack of 2xx only; release; peer resumes at `head_seq` | No loss | `rolling-deploy` |
+| Worker `kill -9` | Lease expires after 10 s; a peer resends the unacked heads | No loss; duplicates keep their ID | `kill-worker` |
+| Worker frozen | Stops sending at its local deadline; its acks fail the epoch check | No send or ack on a stale lease | `zombie-worker` |
+| PostgreSQL restart | api answers 503; producers retry with the same idempotency keys | Workers resume from committed state | `postgres-restart` |
+
+Each row is a harness scenario run against the live stack. The checker sees only what producers were
+told (`202`) and what the mock partners received: no loss, no seq *s* sent before *s*−1 got a 2xx,
+duplicates keep their ID, every signature verifies. It is itself tested against planted violations.
+
+## 10 Left out on purpose
+
+| Left out | Why | Risk that remains |
+|---|---|---|
+| Exactly-once | Impossible over plain HTTP | Partners deduplicate on `X-Delivery-Id` |
+| PostgreSQL HA | Failover testing doesn't fit 24 h | A lost primary stops ingest and delivery until it returns |
+| Global fairness | Per-worker DRR needs no coordinator | Share only where a tenant's endpoints live (05) |
+| Key-aware breaker | One breaker per endpoint is simpler | One poison key can open it until the key parks |
+| KMS, retention | Not needed for the hard core | Secrets in plain form; delivered rows grow |
+
+## 11 Trade-offs in one place
+
+| Chose | Gained | Paid |
+|---|---|---|
+| PostgreSQL as broker | Per-key state in transactions | Throughput ceiling; single point of failure |
+| One in flight per lane | Strict per-key order | A round trip per event per key |
+| Leases + epoch | One sender per lane; fenced acks | Crash takeover waits one TTL (10 s) |
+| DRR per worker | Fair whatever the backlog | Fair per worker, not globally |
+| At least once | No loss, provable from outside | Partners must deduplicate |

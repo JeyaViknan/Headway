@@ -1,7 +1,8 @@
 # Headway: design notes
 
-The detail behind [DESIGN.md](DESIGN.md): how each decision is built, the exact parameters, and
-the edge cases. DESIGN.md is the short version; read it first.
+The detail behind the design document, [DESIGN.pdf](../DESIGN.pdf) (also as
+[DESIGN.md](DESIGN.md)): how each decision is built, the exact parameters, and the edge cases.
+Read the design document first; this page is supplementary.
 
 - [1. Lanes and sequence numbers](#1-lanes-and-sequence-numbers)
 - [2. Inside a worker](#2-inside-a-worker)
