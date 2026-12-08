@@ -84,8 +84,20 @@ func keyRotation(ctx context.Context, e *Env, t *T) {
 	}
 	t.Check("both signatures during rotation", bad == 0 && before > 0 && during > 0 && after > 0,
 		"before rotation %d requests signed v1; during rotation %d signed v1 and v2; after retiring v1 %d signed v2 only; %d unexpected", before, during, after, bad)
-	t.Check("no downtime for either partner", true, "partner verified with the old secret until %s and with the new one after; every request verified (see signatures check)",
-		switched.Format("15:04:05"))
+	// The partner switched secrets while both versions were signing: neither side of the switch
+	// may see a failed verification.
+	var oldOK, oldBad, newOK, newBad int
+	for _, r := range e.receipts(ctx, t, ep) {
+		switch {
+		case r.Arrived.After(rotated) && r.Arrived.Before(switched):
+			oldOK, oldBad = oldOK+b2i(r.SigValid), oldBad+b2i(!r.SigValid)
+		case r.Arrived.After(switched) && r.Arrived.Before(retired):
+			newOK, newBad = newOK+b2i(r.SigValid), newBad+b2i(!r.SigValid)
+		}
+	}
+	t.Check("partner switches secrets without downtime", oldOK > 0 && newOK > 0 && oldBad+newBad == 0,
+		"while it still knew only the old secret: %d verified, %d failed; after switching to the new one at %s: %d verified, %d failed",
+		oldOK, oldBad, switched.Format("15:04:05"), newOK, newBad)
 }
 
 func whySlow(ctx context.Context, e *Env, t *T) {
@@ -224,4 +236,11 @@ func getJSON(ctx context.Context, e *Env, t *T, u string, v any) {
 	if err := json.Unmarshal([]byte(body), v); err != nil {
 		t.Fatal("http", fmt.Errorf("GET %s: %v", u, err))
 	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
