@@ -35,7 +35,7 @@ delivery id, every signature verifies. Each scenario prints what it did and ever
 scorecard. The checker has its own tests that plant violations, so a pass means something.
 
 ```bash
-make verify        # every scenario, about 25 minutes
+make verify        # every scenario, about 20 minutes
 make verify-l1     # Level 1
 make verify-l2     # Level 2
 make verify-l3     # Level 3

@@ -27,11 +27,16 @@ func noisyNeighbour(ctx context.Context, e *Env, t *T) {
 	ta, tb := e.id("noisy", "a"), e.id("noisy", "b")
 	ka, kb := e.tenant(ctx, t, ta, 1), e.tenant(ctx, t, tb, 1)
 	a1, a2, b1 := e.id("noisy", "a1"), e.id("noisy", "a2"), e.id("noisy", "b1")
-	fast := api.Endpoint{RatePerSec: 5000, Burst: 5000, MaxInFlight: 128}
-	for _, ep := range []struct{ id, tenant string }{{a1, ta}, {a2, ta}, {b1, tb}} {
-		x := fast
-		x.ID, x.TenantID = ep.id, ep.tenant
-		e.endpoint(ctx, t, x, partner.Behaviour{Mode: "healthy", DelayMS: 5})
+	// A's partners answer in 200 ms and accept as many requests as a worker has slots, so A
+	// can occupy every dispatch slot on both workers and still deliver slower than it floods
+	// (about 2,500 a second): its backlog lasts well over a minute. B has to win slots from it.
+	for _, ep := range []struct {
+		id, tenant string
+		inflight   int
+		delay      int
+	}{{a1, ta, 256, 200}, {a2, ta, 256, 200}, {b1, tb, 128, 5}} {
+		e.endpoint(ctx, t, api.Endpoint{ID: ep.id, TenantID: ep.tenant, RatePerSec: 5000, Burst: 5000, MaxInFlight: ep.inflight},
+			partner.Behaviour{Mode: "healthy", DelayMS: ep.delay})
 	}
 	e.waitOwned(ctx, t, ta, tb)
 
