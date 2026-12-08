@@ -25,15 +25,30 @@ All links are public. Each row was read from the GitHub Actions API (`gh run vie
 
 | Run | Branch and commit | lint | test | vulncheck | image | e2e | deploy | What it shows |
 |---|---|---|---|---|---|---|---|---|
-| [48054456215](https://github.com/JeyaViknan/Headway/actions/runs/48054456215) | `main` @ `3cdfe2c` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ published | Every gate green, so the image is published (`ghcr.io/jeyaviknan/headway:sha-3cdfe2ca3365`) |
+| [48102032890](https://github.com/JeyaViknan/Headway/actions/runs/48102032890) | `main` @ `80093e9` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ published | The latest code: every gate green, image published (`ghcr.io/jeyaviknan/headway:sha-80093e97c25b`) |
+| [48054456215](https://github.com/JeyaViknan/Headway/actions/runs/48054456215) | `main` @ `3cdfe2c` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ published | An earlier green run, the first after the deploy fix below (`sha-3cdfe2ca3365`) |
 | [48049840574](https://github.com/JeyaViknan/Headway/actions/runs/48049840574) | `demo/failing-test` @ `65cd54a` | ✅ | ❌ | ✅ | ✅ | ✅ | ⏭️ skipped | A failing test blocks the deploy |
 | [48049841842](https://github.com/JeyaViknan/Headway/actions/runs/48049841842) | `demo/vulnerable-base` @ `1e045f3` | ✅ | ✅ | ✅ | ❌ | ✅ | ⏭️ skipped | A critical CVE in the image blocks the deploy |
 
+### Green: `main` @ `80093e9`
+
+Started 16:07:44; the five gates finished by 16:13:30 and `deploy` by 16:14:12. The `e2e` job
+started the stack, ran Level 1, a rolling deploy from v1 to v2 under load and a `kill -9` of a
+worker against it, and uploaded its scorecard as an artifact. `deploy` pushed
+`ghcr.io/jeyaviknan/headway:sha-80093e97c25b` and moved the `main` tag (both
+`sha256:379862c1…6af1`).
+
+`80093e9` is the last commit that changed anything outside documentation and evidence: every
+commit after `5662879`, the commit of the full local run, changes only documentation and the
+`demo-cve-gate` Make target (check with `git diff --stat 5662879..80093e9`), and every commit
+after `80093e9` changes only documentation (including `DESIGN.pdf` and the script that renders
+it). Those later commits get their own runs on the
+[Actions page](https://github.com/JeyaViknan/Headway/actions/workflows/ci.yml).
+
 ### Green: `main` @ `3cdfe2c`
 
-Started 11:55:29, deploy finished 12:03:02. The `e2e` job ran Level 1, a rolling deploy under
-traffic and a `kill -9` of a worker against the real stack, and uploaded its scorecard as an
-artifact. `deploy` pushed `sha-3cdfe2ca3365` and moved the `main` tag.
+Started 11:55:29, deploy finished 12:03:02. The same jobs, all green; `deploy` pushed
+`sha-3cdfe2ca3365`.
 
 ### Blocked by a failing test: `demo/failing-test`
 
@@ -80,7 +95,11 @@ to this repository, and every `main` run since has deployed.
 
 - If Trivy cannot download its vulnerability database, the `image` job fails, so the deploy is
   skipped: the gate fails closed.
-- GitHub keeps Actions logs and artifacts for a limited time. The green run's artifacts (the e2e
-  scorecard and the SBOM) expire on 8 Mar 2027. The tables above record what the runs showed.
-- The image tag and digest (`sha256:e24747a3…2434`) were read from the deploy log. The package is
+- GitHub keeps Actions logs and artifacts for a limited time. The artifacts of run 48102032890
+  (the e2e scorecard and the SBOM) expire on 8 Mar 2027. The tables above record what the runs
+  showed.
+- Run 48099277667 (`main` @ `8889c32`) shows as cancelled: a newer push to `main` replaced it
+  (`cancel-in-progress` in the workflow), and the run for that newer commit passed.
+- The image tags and digests (`sha256:379862c1…6af1` for `80093e9`, `sha256:e24747a3…2434` for
+  `3cdfe2c`) were read from the deploy logs. The package is
   private on GHCR (an anonymous pull is refused), so pulling it needs access to this account.

@@ -1,0 +1,256 @@
+# The README quick start, run as written from a fresh public clone.
+#
+# When:     8 Dec 2026, 22:18-22:22 IST
+# Commit:   80093e9 (main)
+# Machine:  Apple M2, 8 GB, macOS 27.2; Docker Desktop 28.4.0 (8 CPUs, 3.8 GiB for Docker)
+# How:      each ```bash block of README.md (steps 3, 4, the receipts, /why and step 5) was run
+#           in order by a script, unedited. The base images and Docker's build cache were
+#           already present from earlier runs, so step 3 (make up) took 13 s here; a cold
+#           machine also pulls golang:1.27-alpine, postgres:17, prometheus and grafana.
+# Trimmed:  BuildKit's per-layer progress lines (#1 ... #19) and blank lines from step 3, and
+#           the long receipts and /why lines after 300 characters. Nothing else is changed.
+# Peak memory of all containers together (docker stats, sampled every 3 s): 312 MiB.
+#
+# Each "##### block N rc=... secs=..." line is the exit code and wall time of that README block.
+
+clone: git clone https://github.com/JeyaViknan/Headway.git -> rc=0, 2 s, HEAD 80093e9
+##### block 1
+docker compose up -d --build --wait
+ headway:v1  Built
+ Network headway_default  Creating
+ Network headway_default  Created
+ Volume headway_pgdata  Creating
+ Volume headway_pgdata  Created
+ Container headway-prometheus-1  Creating
+ Container headway-postgres-1  Creating
+ Container headway-postgres-1  Created
+ Container headway-migrate-1  Creating
+ Container headway-prometheus-1  Created
+ Container headway-grafana-1  Creating
+ Container headway-migrate-1  Created
+ Container headway-worker-1-1  Creating
+ Container headway-worker-2-1  Creating
+ Container headway-api-1  Creating
+ Container headway-grafana-1  Created
+ Container headway-worker-1-1  Created
+ Container headway-api-1  Created
+ Container headway-worker-2-1  Created
+ Container headway-postgres-1  Starting
+ Container headway-prometheus-1  Starting
+ Container headway-prometheus-1  Started
+ Container headway-grafana-1  Starting
+ Container headway-postgres-1  Started
+ Container headway-postgres-1  Waiting
+ Container headway-grafana-1  Started
+ Container headway-postgres-1  Healthy
+ Container headway-migrate-1  Starting
+ Container headway-migrate-1  Started
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Exited
+ Container headway-worker-2-1  Starting
+ Container headway-migrate-1  Exited
+ Container headway-worker-1-1  Starting
+ Container headway-migrate-1  Exited
+ Container headway-api-1  Starting
+ Container headway-worker-1-1  Started
+ Container headway-api-1  Started
+ Container headway-worker-2-1  Started
+ Container headway-postgres-1  Waiting
+ Container headway-prometheus-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-worker-1-1  Waiting
+ Container headway-worker-2-1  Waiting
+ Container headway-grafana-1  Waiting
+ Container headway-api-1  Waiting
+ Container headway-postgres-1  Healthy
+ Container headway-grafana-1  Healthy
+ Container headway-prometheus-1  Healthy
+ Container headway-migrate-1  Exited
+ Container headway-worker-1-1  Healthy
+ Container headway-api-1  Healthy
+ Container headway-worker-2-1  Healthy
+##### block 1 rc=0 secs=13
+##### block 2
+ Container headway-partner-1  Creating
+ Container headway-partner-1  Created
+ Container headway-partner-1  Starting
+ Container headway-partner-1  Started
+ Container headway-partner-1  Waiting
+ Container headway-partner-1  Healthy
+{"id":"acme","name":"Acme","weight":2,"api_key":"hw_quickstart"}
+{"id":"acme-erp","tenant_id":"acme","url":"http://partner:9000/p/acme-erp","event_types":["*"],"rate_per_sec":100,"burst":100,"max_in_flight":8,"enabled":true,"secret":"whsec_quickstart"}
+{"event_id":1,"deliveries":[{"endpoint_id":"acme-erp","delivery_id":1,"seq":1}]}
+{"event_id":2,"deliveries":[{"endpoint_id":"acme-erp","delivery_id":2,"seq":2}]}
+##### block 2 rc=0 secs=3
+##### block 3
+[{"endpoint":"acme-erp","delivery_id":"1","event_id":"1","tenant":"acme","key":"order-42","seq":1,"type":"order.paid","attempt":1,"arrived":"2026-12-08T16:49:13.324302211Z","responded":"2026-12-08T16:49:13.324487544Z","status":200,"sig_valid":true,"sig_versions":["v1"],"sig_matched":["s0"],"sender":
+##### block 3 rc=0 secs=3
+##### block 4
+{"tenant":"acme","weight":2,"verdict":"Not slow: nothing is queued; p95 accept-to-delivery over the last 5 minutes is 347 ms.","reasons":[],"latency_last_5m":{"delivered":2,"p50_ms":344.0445,"p95_ms":347.25075000000004,"p99_ms":347.53575},"fair_share":{"busy_tenants":0,"busy_weight_total":0,"share_o
+##### block 4 rc=0 secs=0
+##### block 5
+docker compose up -d --build --wait
+ headway:v1  Built
+ Container headway-postgres-1  Running
+ Container headway-prometheus-1  Running
+ Container headway-grafana-1  Running
+ Container headway-migrate-1  Recreate
+ Container headway-migrate-1  Recreated
+ Container headway-worker-2-1  Recreate
+ Container headway-api-1  Recreate
+ Container headway-worker-1-1  Recreate
+ Container headway-api-1  Recreated
+ Container headway-worker-1-1  Recreated
+ Container headway-worker-2-1  Recreated
+ Container headway-postgres-1  Waiting
+ Container headway-postgres-1  Healthy
+ Container headway-migrate-1  Starting
+ Container headway-migrate-1  Started
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Exited
+ Container headway-api-1  Starting
+ Container headway-migrate-1  Exited
+ Container headway-worker-1-1  Starting
+ Container headway-migrate-1  Exited
+ Container headway-worker-2-1  Starting
+ Container headway-worker-1-1  Started
+ Container headway-worker-2-1  Started
+ Container headway-api-1  Started
+ Container headway-grafana-1  Waiting
+ Container headway-api-1  Waiting
+ Container headway-prometheus-1  Waiting
+ Container headway-postgres-1  Waiting
+ Container headway-worker-2-1  Waiting
+ Container headway-worker-1-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Exited
+ Container headway-grafana-1  Healthy
+ Container headway-prometheus-1  Healthy
+ Container headway-postgres-1  Healthy
+ Container headway-worker-1-1  Healthy
+ Container headway-api-1  Healthy
+ Container headway-worker-2-1  Healthy
+docker compose --profile harness run --rm --build harness run level1
+ headway:v1  Built
+ headway-harness:partner  Built
+ Container headway-postgres-1  Running
+ Container headway-partner-1  Recreate
+ Container headway-migrate-1  Recreate
+ Container headway-migrate-1  Recreated
+ Container headway-worker-1-1  Recreate
+ Container headway-worker-2-1  Recreate
+ Container headway-api-1  Recreate
+ Container headway-partner-1  Recreated
+ Container headway-api-1  Recreated
+ Container headway-worker-1-1  Recreated
+ Container headway-worker-2-1  Recreated
+ Container headway-partner-1  Starting
+ Container headway-postgres-1  Waiting
+ Container headway-partner-1  Started
+ Container headway-postgres-1  Healthy
+ Container headway-migrate-1  Starting
+ Container headway-migrate-1  Started
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Waiting
+ Container headway-migrate-1  Exited
+ Container headway-migrate-1  Exited
+ Container headway-api-1  Starting
+ Container headway-worker-2-1  Starting
+ Container headway-migrate-1  Exited
+ Container headway-worker-1-1  Starting
+ Container headway-worker-1-1  Started
+ Container headway-worker-2-1  Started
+ Container headway-api-1  Started
+Headway harness run r1208164927: 4 scenario(s)
+=== health (L1): health checks and metrics on every process; two workers share the endpoints
+  [16:49:28 health] PASS  health api/healthz: HTTP 200 
+  [16:49:28 health] PASS  health api/readyz: HTTP 200 
+  [16:49:28 health] PASS  metrics api: HTTP 200, 12836 bytes of Prometheus metrics
+  [16:49:28 health] PASS  health worker-1/healthz: HTTP 200 
+  [16:49:28 health] PASS  health worker-1/readyz: HTTP 200 
+  [16:49:28 health] PASS  metrics worker-1: HTTP 200, 11607 bytes of Prometheus metrics
+  [16:49:28 health] PASS  health worker-2/healthz: HTTP 200 
+  [16:49:28 health] PASS  health worker-2/readyz: HTTP 200 
+  [16:49:28 health] PASS  metrics worker-2: HTTP 200, 11693 bytes of Prometheus metrics
+  [16:49:28 health] PASS  endpoints spread over workers: 2 of 2 workers hold endpoint leases
+  (health in 1s)
+=== per-key-order (L1): worked example: paid fails for order 42, shipped waits, order 43 flows
+  [16:49:30 per-key-order] PASS  no loss: 4 deliveries expected, 4 delivered, 0 held in DLQ, 0 lost
+  [16:49:30 per-key-order] PASS  per-key order: 0 requests sent before their predecessor was delivered
+  [16:49:30 per-key-order] PASS  duplicates keep their delivery id: 0 duplicates (same delivery id), 0 with a mismatched id
+  [16:49:30 per-key-order] PASS  signatures verify: 0 requests failed the partner's HMAC check
+  [16:49:30 per-key-order] PASS  paid retried: order 42 paid answered 500 3 times, then 200
+  [16:49:30 per-key-order] PASS  shipped held for paid: order 42 shipped arrived 4ms after paid was accepted
+  [16:49:30 per-key-order] PASS  other keys not blocked: order 43 was fully delivered 1.393s before order 42 paid finally succeeded
+  (per-key-order in 2s)
+=== dlq-replay (L1): worked example: paid fails 8 times, paid+shipped go to the DLQ, replay delivers them in order
+  [16:49:30 dlq-replay] order 42 paid fails on every attempt; waiting for the lane to be parked after 8 attempts (backoff, and the breaker may open in between)
+  [16:51:03 dlq-replay] PASS  paid and shipped parked together: DLQ holds o42 seqs [1,3): paid and everything after it
+  [16:51:03 dlq-replay] PASS  N = 8 attempts: order 42 paid was attempted 8 times before parking
+  [16:51:03 dlq-replay] PASS  shipped never sent ahead: order 42 shipped was sent 0 times while paid was failing
+  [16:51:03 dlq-replay] PASS  retries back off with jitter: gaps between attempts: 200ms, 490ms, 300ms, 1.5s, 30s, 30.01s, 30s (first four within their full-jitter bounds 250ms, 500ms, 1s, 2s; later ones include the breaker's 30 s cool-down)
+  [16:51:05 dlq-replay] PASS  later events join the DLQ: after another event for order 42, the DLQ holds seqs [1,4)
+  [16:51:05 dlq-replay] replayed 1 lane(s)
+  [16:51:15 dlq-replay] waiting for delivery: 3 events pending
+  [16:51:26 dlq-replay] waiting for delivery: 3 events pending
+  [16:51:33 dlq-replay] PASS  no loss: 4 deliveries expected, 4 delivered, 0 held in DLQ, 0 lost
+  [16:51:33 dlq-replay] PASS  per-key order: 0 requests sent before their predecessor was delivered
+  [16:51:33 dlq-replay] PASS  duplicates keep their delivery id: 0 duplicates (same delivery id), 0 with a mismatched id
+  [16:51:33 dlq-replay] PASS  signatures verify: 0 requests failed the partner's HMAC check
+  [16:51:33 dlq-replay] PASS  replay preserves order: order 42 delivered after replay: paid → shipped → delivered
+  (dlq-replay in 2m3s)
+=== mixed-partners (L1): healthy, slow (10 s), flapping (40% 500s) and rate-limited partners on two workers: zero out-of-order
+  [16:51:36 mixed-partners] accepted 1060 events; letting the flapping partner flap for 20 s more, then it recovers
+  [16:52:06 mixed-partners] waiting for delivery: 774 events pending
+  [16:52:16 mixed-partners] waiting for delivery: 20 events pending
+  [16:52:18 mixed-partners] PASS  no loss: 3020 deliveries expected, 3020 delivered, 0 held in DLQ, 0 lost
+  [16:52:18 mixed-partners] PASS  per-key order: 0 requests sent before their predecessor was delivered
+  [16:52:18 mixed-partners] PASS  duplicates keep their delivery id: 0 duplicates (same delivery id), 0 with a mismatched id
+  [16:52:18 mixed-partners] PASS  signatures verify: 0 requests failed the partner's HMAC check
+  [16:52:18 mixed-partners] PASS  order lifecycle never regresses: 0 times a partner saw an order step backwards []
+  [16:52:18 mixed-partners] PASS  Retry-After honoured: 0 requests inside Retry-After windows
+  [16:52:18 mixed-partners] 2xx per partner: map[flapping:900 healthy:900 healthy-b:160 ratelimited:900 slow:160]; duplicates 0
+  (mixed-partners in 45s)
+================================ SCORECARD ================================
+LEVEL  SCENARIO        CHECK                              RESULT  DETAIL
+L1     health          health api/healthz                 PASS    HTTP 200 
+L1     health          health api/readyz                  PASS    HTTP 200 
+L1     health          metrics api                        PASS    HTTP 200, 12836 bytes of Prometheus metrics
+L1     health          health worker-1/healthz            PASS    HTTP 200 
+L1     health          health worker-1/readyz             PASS    HTTP 200 
+L1     health          metrics worker-1                   PASS    HTTP 200, 11607 bytes of Prometheus metrics
+L1     health          health worker-2/healthz            PASS    HTTP 200 
+L1     health          health worker-2/readyz             PASS    HTTP 200 
+L1     health          metrics worker-2                   PASS    HTTP 200, 11693 bytes of Prometheus metrics
+L1     health          endpoints spread over workers      PASS    2 of 2 workers hold endpoint leases
+L1     per-key-order   no loss                            PASS    4 deliveries expected, 4 delivered, 0 held in DLQ, 0 lost
+L1     per-key-order   per-key order                      PASS    0 requests sent before their predecessor was delivered
+L1     per-key-order   duplicates keep their delivery id  PASS    0 duplicates (same delivery id), 0 with a mismatched id
+L1     per-key-order   signatures verify                  PASS    0 requests failed the partner's HMAC check
+L1     per-key-order   paid retried                       PASS    order 42 paid answered 500 3 times, then 200
+L1     per-key-order   shipped held for paid              PASS    order 42 shipped arrived 4ms after paid was accepted
+L1     per-key-order   other keys not blocked             PASS    order 43 was fully delivered 1.393s before order 42 paid finally succeeded
+L1     dlq-replay      paid and shipped parked together   PASS    DLQ holds o42 seqs [1,3): paid and everything after it
+L1     dlq-replay      N = 8 attempts                     PASS    order 42 paid was attempted 8 times before parking
+L1     dlq-replay      shipped never sent ahead           PASS    order 42 shipped was sent 0 times while paid was failing
+L1     dlq-replay      retries back off with jitter       PASS    gaps between attempts: 200ms, 490ms, 300ms, 1.5s, 30s, 30.01s, 30s (first four within their full-jitter bounds…
+L1     dlq-replay      later events join the DLQ          PASS    after another event for order 42, the DLQ holds seqs [1,4)
+L1     dlq-replay      no loss                            PASS    4 deliveries expected, 4 delivered, 0 held in DLQ, 0 lost
+L1     dlq-replay      per-key order                      PASS    0 requests sent before their predecessor was delivered
+L1     dlq-replay      duplicates keep their delivery id  PASS    0 duplicates (same delivery id), 0 with a mismatched id
+L1     dlq-replay      signatures verify                  PASS    0 requests failed the partner's HMAC check
+L1     dlq-replay      replay preserves order             PASS    order 42 delivered after replay: paid → shipped → delivered
+L1     mixed-partners  no loss                            PASS    3020 deliveries expected, 3020 delivered, 0 held in DLQ, 0 lost
+L1     mixed-partners  per-key order                      PASS    0 requests sent before their predecessor was delivered
+L1     mixed-partners  duplicates keep their delivery id  PASS    0 duplicates (same delivery id), 0 with a mismatched id
+L1     mixed-partners  signatures verify                  PASS    0 requests failed the partner's HMAC check
+L1     mixed-partners  order lifecycle never regresses    PASS    0 times a partner saw an order step backwards []
+L1     mixed-partners  Retry-After honoured               PASS    0 requests inside Retry-After windows
+L1     33/33 checks passed
+RESULT: ALL CHECKS PASSED
+##### block 5 rc=0 secs=184
