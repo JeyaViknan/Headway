@@ -52,7 +52,7 @@ has lost the lease cannot ack anything. On SIGTERM a worker:
 4. releases each endpoint's lease as soon as that endpoint has nothing in flight;
 5. exits.
 
-A peer acquires the released endpoints within about a quarter of a second and resumes at each lane's
+A peer acquires the released endpoints within about half a second and resumes at each lane's
 `head_seq`. The head only moves on a committed ack, so this is the "correct offset" and order cannot
 break. After `kill -9`, leases simply expire after 10 s and the same resume happens. Whatever was in
 flight is sent again, with the same delivery ID.
@@ -67,17 +67,26 @@ lane. The lease is released only after that lane's in-flight request has finishe
 processes can ever have the same lane in flight at the same time.
 
 **(4) "Why is tenant B slow right now?"** Throughput graphs show *that* B is slow, not *why*.
-Headway gives every pending delivery exactly one reason it is waiting:
+`GET /v1/tenants/{id}/why` reads the lanes, leases, endpoint gates and the last minute of
+attempts, and names the causes, ranked by how many of B's waiting events each one holds up:
 
-> parked in the DLQ → behind a failing head → head in retry backoff → endpoint breaker open →
-> endpoint paused by Retry-After → endpoint out of rate-limit tokens → endpoint at max in-flight
-> (slow partner) → waiting for a dispatch slot (fairness contention) → endpoint has no owner
-> (handover in progress) → in flight
+| Code | Meaning, with the evidence it reports |
+|---|---|
+| `dlq` | keys parked after 8 failed attempts; events held, how to replay |
+| `circuit_open` | breaker open after repeated failures; when the probe goes, last error |
+| `partner_rate_limited` | partner sent 429; paused until the Retry-After time |
+| `retrying` | heads in backoff after a failure; last error |
+| `partner_slow` | partner p95 ≥ 1 s with every slot to it busy |
+| `endpoint_rate_limit` | delivering at the endpoint's own configured rate |
+| `no_owner` | no worker holds the lease (crash or rebalance in progress) |
+| `endpoint_disabled` | the endpoint is switched off; events are kept |
+| `fair_share` | other tenants are busy; B's weight and guaranteed share of slots |
+| `backlog` | just a queue, nothing wrong; oldest wait |
 
-`GET /v1/tenants/{id}/why` counts B's pending deliveries by reason, with evidence for each:
-attempt n/N and the last error, when the breaker reopens, B's share of dispatches against its
-weight share. The answer reads like "88% are on ep_17, whose breaker has been open since 14:02
-after 5 failures in 10 s".
+The answer reads like "Mainly circuit open at ep_17 (464 events): the breaker is open after
+repeated failures; one probe will be sent at 14:02:30; last error: HTTP 500. Also: backlog."
+A tenant with nothing queued gets "Not slow" with its p95 accept-to-delivery latency. The same
+numbers are exported as metrics, and the Grafana dashboard has a "Why is $tenant slow?" row.
 
 ## 3. Components
 
@@ -87,12 +96,15 @@ after 5 failures in 10 s".
                       └─ admin: tenants, endpoints, keys, dlq, why   │
    worker-1 ─┐  owns endpoints by lease (epoch = fencing token)      │
    worker-2 ─┴─▶ scheduler goroutine: DRR(tenants) → gate(endpoint) → lane head
-                        │
-                 sender goroutines (HMAC, 15 s timeout, no redirects)
+                        │                 acker goroutine: group-committed, fenced acks ──┘
+                 sender goroutines (HMAC, 15 s timeout, no redirects, SSRF guard)
                         ▼
           partners (harness mocks: healthy / slow 10 s / flapping 40% / 429)
- prometheus ◀── /metrics (api, workers, mocks) ──▶ grafana (per-tenant latency)
+ prometheus ◀── /metrics (api, workers) ──▶ grafana (per-tenant latency, why, fairness)
 ```
+
+One binary, three roles: `headway api`, `headway worker`, `headway migrate`. The API is
+stateless; workers hold only in-memory state that can be rebuilt from Postgres.
 
 There's no separate message broker because the hard parts of this problem are per-key state and
 timers: lane heads, retry times, parked keys, ordered replay and ownership handover. In a database
@@ -106,6 +118,19 @@ in-flight lanes. HTTP sends run in their own goroutines and report results back 
 State is owned by one goroutine rather than shared, so it needs no locks. The scheduling logic
 (DRR, token bucket, breaker, backoff) is pure code with an injectable clock, so it is unit-tested
 directly.
+
+Acks go through one **acker** goroutine that commits whatever has queued up in a single
+transaction (up to 256 results): group commit, so the ack rate is not capped by one round trip
+per delivery. A lane's slot is held until its ack commits, so the next event of that key is only
+read after the previous result is durable.
+
+**Signing and key rotation.** Every request carries `X-Delivery-Id`, `X-Timestamp` and
+`X-Signature: v1=<hex>, v2=<hex>`, where each value is HMAC-SHA256 over
+`delivery_id.timestamp.body` with one key version. During a rotation the new key is active and the
+old one is *retiring*: both sign, so a partner can switch secrets whenever it likes without a
+single failed verification. The old version stops signing when it is retired (explicitly, or
+after its grace period). Partners should reject timestamps older than 5 minutes; the
+`signing.Verify` helper does this with a constant-time compare.
 
 ## 4. Data model
 
@@ -158,21 +183,30 @@ why a crashed worker leaves nothing to clean up.
 
 | Failure | What happens | Why nothing is lost or reordered |
 |---|---|---|
-| Partner 5xx, timeout or connection error | Head retried with exponential backoff and full jitter (base 1 s, cap 5 min); the lane waits | Only that lane waits; head stays until a 2xx; parked after 8 attempts |
+| Partner 5xx, timeout or connection error | Head retried with exponential backoff and full jitter (base 1 s, cap 5 min; the demo stack uses 250 ms and 30 s so scenarios finish in minutes); the lane waits | Only that lane waits; head stays until a 2xx; parked after 8 attempts |
+| Partner 4xx other than 408/429 | Retried like a failure, but not counted by the breaker (one bad payload is not an outage) | Parked after 8 attempts, so a poison event cannot block its key forever |
 | Partner 429 + Retry-After | Endpoint paused until the time given (seconds or HTTP date, capped at 1 h); not counted as a failure or an attempt | The pause is saved to the DB, so a new owner respects it too |
 | Partner flapping | 5 failures in 10 s opens the breaker for 30 s, then one probe (the oldest waiting head); success closes it | No attempts are used while open; the probe is a real lane head, so order holds |
 | Partner slow (10 s) | Requests take 10 s; HTTP timeout is 15 s; at most `max_in_flight` lanes per endpoint | Slow endpoints can't take all the slots; other tenants keep getting theirs |
 | Worker SIGTERM mid-delivery | Drain, ack the delivered ones, release leases, exit | Timeouts nest: 10 s partner < 15 s HTTP < 20 s drain < 30 s Docker grace |
 | Worker kill -9 | Leases expire after 10 s; a peer takes over | Unacked heads are resent with the same ID |
 | Worker frozen past its lease | Its acks fail the epoch check; it stops sending at its local deadline | Residual risk below |
-| Postgres restart | API returns 503; workers can't renew leases, so they stop sending; everything resumes from committed state | Nothing is acked unless committed; results after an expiry are rejected and redelivered |
+| Postgres restart | API returns 503 and producers retry with the same idempotency keys; acks are retried for up to the lease TTL; workers that can't renew stop sending at their local deadline; everything resumes from committed state | Nothing is acked unless committed; results after an expiry are rejected and redelivered |
+| API restart (deploy) | One replica in the demo stack, so producers see connection errors for a few seconds and retry | Idempotency keys make the retry safe; nothing was acknowledged that wasn't committed |
 | Producer retries the API | Same idempotency key returns the same event and delivery IDs | No new IDs, so no new duplicates |
 
 **Residual risk:** suppose a frozen worker sends a request just before its local deadline, and the
 network delays that request until after the new owner's next send. That one request could arrive out
 of order. The only complete fix is for the receiver to check, so every delivery carries
 `X-Sequence`, which is dense per (endpoint, key). Partners can drop any `seq ≤ last seen`. The
-harness reproduces the frozen worker with `docker pause` past the lease TTL.
+harness reproduces the frozen worker with `docker pause` past the lease TTL (`zombie-worker`) and
+checks that the woken worker sends nothing until it holds a new lease.
+
+**Known interplay: one poison key and the breaker.** The breaker counts 5xx and timeouts across
+all keys of an endpoint. A single key whose event always gets a 500 therefore opens the breaker
+for the whole endpoint, and its retries take longer to reach the DLQ (each probe is one attempt).
+Other keys resume as soon as the probe succeeds or the key is parked. A key-aware breaker (open
+only when several distinct keys fail) is the fix; it is listed below.
 
 ## 7. Left out on purpose
 
@@ -186,4 +220,22 @@ harness reproduces the frozen worker with `docker pause` past the lease TTL.
 | Adaptive rate limits from 429s | We wait out Retry-After but don't lower our own rate |
 | Table partitioning and retention | Delivered rows grow until a cleanup job exists |
 | Endpoint auto-disable after long outages | A dead endpoint keeps parking lanes and filling its DLQ |
+| Key-aware circuit breaker | One poison key can open the breaker for its endpoint (section 6) |
+| More than one API replica in the demo | The API is stateless and scales out behind a load balancer; the demo runs one, so its restart is a few seconds of producer retries |
 | Kubernetes manifests | Rolling deploy is demonstrated with Compose and a script |
+
+## 8. How it is checked
+
+The harness (`harness/`, a separate Go module that never imports service code) plays producer
+and partner. The producer records every `202` in a ledger; the mock partner records every request
+it receives. The checker then proves, from the partner's side only:
+
+- **no loss:** every (event, endpoint) in the ledger was answered 2xx, or its lane is in the DLQ
+  from that sequence on;
+- **order:** no request for seq *s* arrived before seq *s−1* had been answered 2xx (stronger
+  than "first receipts in order": it also catches a resend overtaking a newer event);
+- **duplicates** carry the original delivery ID, and **every signature verifies**.
+
+The checker has its own tests that feed it planted violations, so a pass means something. CI runs
+the unit, race and integration tests, govulncheck, a CVE scan of the image, and the harness
+(including a rolling deploy and a `kill -9`); the deploy job needs all of them.
