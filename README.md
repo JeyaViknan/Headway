@@ -13,12 +13,12 @@
   <a href="#5-minute-quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#results">Results</a> ·
-  <a href="docs/DESIGN.md">Design</a> ·
+  <a href="DESIGN.pdf">Design (PDF)</a> ·
   <a href="docs/evidence/README.md">Evidence</a>
 </p>
 
 Headway delivers order, payment and shipment events from many tenants to their partners'
-webhooks, HMAC-signed, through one shared pipeline. It is built for the three things that go wrong
+webhooks, HMAC-signed, through one shared pipeline. It is built for the four things that go wrong
 when that pipeline is a plain queue:
 
 | The problem | What Headway does | Measured in the latest full run |
@@ -26,15 +26,18 @@ when that pipeline is a plain queue:
 | One tenant's backlog delays everyone | Weighted fair scheduling across tenants | Tenant B's p95 stayed at **174 ms** while tenant A flooded 100,000 events |
 | Partners see "shipped" before "paid" | Strict order per key at every endpoint; a failing key blocks only itself | **0** out-of-order deliveries in the 12 scenarios that send traffic |
 | Deploys lose events | Workers drain and hand over at the exact offset | **0** lost in a rolling deploy, a `kill -9`, a frozen worker and a Postgres crash |
+| Nobody can say why a tenant is slow | `GET /v1/tenants/{id}/why` names the cause from live state, with evidence | Right cause in **4 of 4** planted cases: rate limit, open breaker, DLQ, healthy ([real example](#why-is-tenant-b-slow-right-now)) |
 
 ## 5-Minute Quick Start
 
 Every command below was run from a fresh clone of this repository; the times are from that run
 on an Apple M2 laptop with Docker Desktop (details in [evidence](docs/evidence/README.md)).
 
-**1. Prerequisites.** Docker with Compose v2 and about 3 GB of memory for Docker, plus `git` and
-`make`. No Go toolchain is needed: everything builds in containers. The stack uses host ports
-18080, 13000, 19090 and 18090; to change them, copy `.env.example` to `.env` and edit it.
+**1. Prerequisites.** macOS or Linux (tested on macOS with Docker Desktop, and on Ubuntu in CI);
+on Windows, use WSL 2 (not tested). Docker with Compose v2 and about 3 GB of memory for Docker,
+plus `git` and `make`. No Go toolchain is needed: everything builds in containers. The stack uses
+host ports 18080 (API), 13000 (Grafana), 19090 (Prometheus) and 18090 (mock partner); to change
+them, copy `.env.example` to `.env` and edit it.
 
 **2. Clone.**
 
@@ -43,12 +46,15 @@ git clone https://github.com/JeyaViknan/Headway.git && cd Headway
 ```
 
 **3. Start the stack.** Builds the image, runs migrations, and starts Postgres, the API, two
-workers, Prometheus and Grafana, then waits until every service is healthy. On our machine that
-took 41 s with the base images already pulled; the first pull adds a few minutes.
+workers, Prometheus and Grafana, then waits until every service is healthy. On my machine that
+takes under a minute once the base images are pulled; the first pull adds a few minutes.
 
 ```bash
 make up
 ```
+
+`make up` is `docker compose up -d --build --wait`; a plain `docker compose up` starts the same
+stack.
 
 **4. Send events and watch them arrive.** Start the mock partner, register a tenant and an
 endpoint that points at it, and send `paid` then `shipped` for order 42:
@@ -80,7 +86,8 @@ curl -s http://localhost:18080/v1/tenants/acme/why -H 'Authorization: Bearer dev
 **5. Fastest meaningful check.** Runs the Level 1 scenarios against the live stack: order held
 behind a failing event, the DLQ and ordered replay, and 3,020 deliveries to healthy, slow (10 s),
 flapping (40% errors) and rate-limited partners at once. Every check is made from the partner's
-side. It took 183 s, including building the harness.
+side. It took 184 s on my machine, including building the harness
+([log of that run](docs/evidence/quickstart-run.txt)).
 
 ```bash
 make verify-l1
@@ -90,13 +97,13 @@ It ends with `L1 33/33 checks passed` and `RESULT: ALL CHECKS PASSED`.
 
 **6. Everything else.** The quick check covers Level 1 only. The complete suite:
 
-| Command | What it runs | Time on our machine |
+| Command | What it runs | Time on my machine |
 |---|---|---|
 | `make verify` | all 15 scenarios: Levels 1–3 and chaos; writes `harness/out/scorecard.json` | 16 min |
 | `make verify-l2` / `make verify-l3` | one level | |
 | `make chaos` | `kill -9` of a worker, a frozen worker, a Postgres crash | |
 | `make scenario S=rolling-deploy` | any one scenario by name | |
-| `make test-integration` | unit and integration tests, race detector on (needs Go 1.27) | |
+| `make test-integration` | unit and integration tests, race detector on, against a throwaway Postgres on `localhost:15432`; needs Go on the host: 1.27, or 1.21 or later with the default `GOTOOLCHAIN=auto`, which fetches the 1.27 toolchain `go.mod` asks for | 37 s |
 | `make demo-cve-gate` | builds an image on a 2021 base and shows the CVE gate block it | |
 | `make down` | stops everything and deletes the data | |
 
@@ -149,7 +156,8 @@ sequenceDiagram
     Note over W,DB: only now can the next event for this key go out
 ```
 
-[DESIGN.md](docs/DESIGN.md) explains each decision and the alternatives it beat;
+The design document, [DESIGN.pdf](DESIGN.pdf) (two pages; the same content for GitHub is in
+[docs/DESIGN.md](docs/DESIGN.md)), explains each decision and the alternatives it beat;
 [design-notes.md](docs/design-notes.md) has the mechanics, timings and failure handling.
 
 ## Why not just a queue?
@@ -164,9 +172,21 @@ sequenceDiagram
 
 ## Results
 
-From the latest full run (`make verify`, 103 of 103 checks passed). Every scenario that sends
-traffic (12 of the 15) also checks that nothing was lost, nothing arrived out of order, every duplicate kept its delivery ID and
-every signature verified. Per-check detail is in the [scorecard](docs/evidence/scorecard.md).
+From the latest full run (`make verify` on commit `5662879`, 103 of 103 checks passed; every
+commit since changes only documentation and the `demo-cve-gate` Make target). Every check is made
+from the partner's side: what the mock partners received, never Headway's own database.
+
+| Level | Scenarios | Checks passed |
+|---|---|---|
+| Level 1 | health, per-key order, DLQ and replay, mixed partners | **33 / 33** |
+| Level 2 | noisy neighbour, weights, Retry-After, circuit breaker, rolling deploy | **36 / 36** |
+| Level 3 | key rotation, why-slow, dashboard | **15 / 15** |
+| Chaos | `kill -9` a worker, frozen worker, Postgres restart | **19 / 19** |
+| **All** | **15 scenarios** | **103 / 103** |
+
+Every scenario that sends traffic (12 of the 15) also checks that nothing was lost, nothing
+arrived out of order, every duplicate kept its delivery ID and every signature verified.
+Per-check detail is in the [scorecard](docs/evidence/scorecard.md).
 
 | Scenario | What happened | Result |
 |---|---|---|
@@ -181,6 +201,43 @@ every signature verified. Per-check detail is in the [scorecard](docs/evidence/s
 | `kill -9` a worker | SIGKILL mid-traffic | Survivor took over in 10.1 s (lease 10 s); 18,000 of 18,000 delivered |
 | Frozen worker | `docker compose pause` past the lease, then wake it | **0** sends on the stale lease; 24 duplicates, all with their original IDs; 14,400 of 14,400 delivered |
 | Postgres crash | Kill Postgres mid-traffic, start it again | API ready 8.3 s after the crash; delivery resumed 1.2 s later; 12,000 of 12,000 delivered |
+| Why is it slow? | Four tenants: rate-limited, breaker open, a parked key, healthy | `/why` named the right top cause **4 of 4** times |
+| Dashboard | Prometheus and Grafana, provisioned by Compose | 3 of 3 targets scraped, p95 per tenant, 6 alert rules, 24-panel dashboard: **5 / 5** |
+
+**Throughput, on my machine** (Apple M2 laptop, Docker Desktop with 8 CPUs and 3.8 GiB): the API
+accepted tenant A's 100,000 events in 4 s, and the two workers drained the backlog at about
+2,500 deliveries per second. These are measurements from one laptop, not guarantees; the one
+Postgres is the ceiling.
+
+### Why is tenant B slow right now?
+
+A real answer, not a mock-up: a tenant whose partner allows 5 requests a minute, then answers
+`429` with `Retry-After: 60`, sends 40 events. Three seconds later:
+
+```bash
+curl -s http://localhost:18080/v1/tenants/globex/why -H 'Authorization: Bearer dev-admin-token'
+```
+
+```json
+{
+  "tenant": "globex",
+  "verdict": "Mainly partner rate limited at globex-erp (35 events): the partner answered 429; honouring Retry-After until 2026-12-08T17:29:13Z (57s from now).",
+  "reasons": [{"code": "partner_rate_limited", "endpoint": "globex-erp", "events_affected": 35}],
+  "endpoints": [{
+    "id": "globex-erp", "owner": "worker-1-e3dc1a", "lease_valid": true,
+    "paused_until": "2026-12-08T17:29:13.079488Z", "circuit": "closed",
+    "due_events": 35, "backing_off_events": 0, "parked_events": 0,
+    "delivered_last_minute": 5, "throttled_last_minute": 1
+  }]
+}
+```
+
+Abridged: some fields are left out, and none is changed.
+
+The cause is the partner's rate limit, and the endpoint row is the evidence: 5 delivered and 1
+throttled in the last minute, a pause that ends on its own, a live owner, a closed breaker and
+nothing parked. The full response and the commands that produced it:
+[docs/evidence/why-example.md](docs/evidence/why-example.md).
 
 ## CI blocks bad deploys
 
@@ -190,7 +247,7 @@ keep red runs as evidence:
 
 | Run | What it shows |
 |---|---|
-| [main @ 3cdfe2c](https://github.com/JeyaViknan/Headway/actions/runs/48054456215) | every gate green, image published |
+| [main @ 80093e9](https://github.com/JeyaViknan/Headway/actions/runs/48102032890) | all six jobs green (lint, test, vulncheck, image, e2e, deploy), image published |
 | [demo/failing-test](https://github.com/JeyaViknan/Headway/actions/runs/48049840574) | a failing test: deploy skipped |
 | [demo/vulnerable-base](https://github.com/JeyaViknan/Headway/actions/runs/48049841842) | the same code on `alpine:3.14.0`: 4 critical CVEs, deploy skipped |
 
@@ -246,14 +303,16 @@ Full reference, examples and delivery headers: [docs/api.md](docs/api.md).
 
 | Document | What's in it |
 |---|---|
-| [docs/DESIGN.md](docs/DESIGN.md) | The design (about 1,400 words): the hard core, decisions, alternatives, guarantee, failure modes |
+| [DESIGN.pdf](DESIGN.pdf) | **The design document** (two A4 pages): assumptions, components, data model, consistency, failures, what was left out |
+| [docs/DESIGN.md](docs/DESIGN.md) | The same design as a GitHub page, with Mermaid diagrams |
 | [docs/design-notes.md](docs/design-notes.md) | Mechanics: lanes, the scheduler, leases and handover, the gate, the DLQ, `/why`, configuration |
 | [docs/api.md](docs/api.md) | API reference and what a partner receives |
-| [docs/evidence/](docs/evidence/README.md) | Scorecard of the latest full run, raw results, CI runs |
+| [docs/evidence/](docs/evidence/README.md) | Scorecard of the latest full run, raw results, CI runs, a real `/why` answer, a quick-start log |
 
 ## Repository layout
 
 ```text
+DESIGN.pdf          the two-page design document
 cmd/headway/        one binary: api, worker, migrate
 internal/           ingest, lanes, worker (scheduler, gate, leases, acker), api, admin, signing,
                     db, config, ops
