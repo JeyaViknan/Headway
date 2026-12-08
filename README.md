@@ -156,9 +156,10 @@ sequenceDiagram
     Note over W,DB: only now can the next event for this key go out
 ```
 
-The design document, [DESIGN.pdf](DESIGN.pdf) (two pages; the same content for GitHub is in
-[docs/DESIGN.md](docs/DESIGN.md)), explains each decision and the alternatives it beat;
-[design-notes.md](docs/design-notes.md) has the mechanics, timings and failure handling.
+The design document, [DESIGN.pdf](DESIGN.pdf) (two pages; the same text for GitHub is in
+[docs/DESIGN.md](docs/DESIGN.md)), covers the assumptions, components and data model, how the data
+stays consistent, what can fail and what I left out. [design-notes.md](docs/design-notes.md) has
+the mechanics, timings and edge cases.
 
 ## Why not just a queue?
 

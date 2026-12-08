@@ -41,9 +41,8 @@ worker against it, and uploaded its scorecard as an artifact. `deploy` pushed
 `80093e9` is the last commit that changed anything outside documentation and evidence: every
 commit after `5662879`, the commit of the full local run, changes only documentation and the
 `demo-cve-gate` Make target (check with `git diff --stat 5662879..80093e9`), and every commit
-after `80093e9` changes only documentation (including `DESIGN.pdf` and the script that renders
-it). Those later commits get their own runs on the
-[Actions page](https://github.com/JeyaViknan/Headway/actions/workflows/ci.yml).
+after `80093e9` changes only documentation (including `DESIGN.pdf` and the README banner).
+Those later commits get their own runs on the [Actions page](https://github.com/JeyaViknan/Headway/actions/workflows/ci.yml).
 
 ### Green: `main` @ `3cdfe2c`
 
