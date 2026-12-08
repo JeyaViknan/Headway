@@ -130,7 +130,12 @@ jobs:
       - name: Build and push
         run: |
           repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/headway"
-          docker build --build-arg VERSION=${GITHUB_SHA::12} -t "$repo:sha-${GITHUB_SHA::12}" .
+          # The source label links the package to this repository, which is what lets the
+          # workflow token publish to it.
+          docker build --build-arg VERSION=${GITHUB_SHA::12} \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "$repo:sha-${GITHUB_SHA::12}" .
           docker push "$repo:sha-${GITHUB_SHA::12}"
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
             docker tag "$repo:sha-${GITHUB_SHA::12}" "$repo:main"
