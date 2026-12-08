@@ -69,9 +69,13 @@ scan: image ## The CI gate: fail on any fixable CRITICAL CVE in the image
 	$(SCAN) headway:local
 
 demo-cve-gate: image ## Watch the gate block an image built on a base with known critical CVEs
+	@echo "==> fetching the vulnerability database first, so a network error can't pass for a block"
+	$(TRIVY) image --download-db-only --no-progress
 	@echo "==> same service, built on alpine:3.14.0 (2021, known critical CVEs)"
 	docker build -q --build-arg RUNTIME_BASE=alpine:3.14.0 -t headway:cve-demo .
-	@if $(SCAN) headway:cve-demo; then echo "==> the gate did not block: this is a bug"; exit 1; \
-	 else echo "==> BLOCKED: the scan failed, so CI skips the deploy job for this commit"; fi
+	@out="$$($(SCAN) headway:cve-demo 2>&1)"; rc=$$?; echo "$$out" | grep -vE '^[0-9TZ:.-]+[[:space:]]+(INFO|WARN)'; \
+	 if [ $$rc -eq 0 ]; then echo "==> the gate did not block: this is a bug"; exit 1; \
+	 elif echo "$$out" | grep -qE 'CRITICAL: [1-9]'; then echo "==> BLOCKED: critical CVEs found, so CI skips the deploy job for this commit"; \
+	 else echo "==> the scan failed without reporting CVEs (see above), so this run demonstrates nothing"; exit 1; fi
 	@echo "==> the real image, on distroless static"
 	$(SCAN) headway:local && echo "==> PASSED: no fixable critical CVEs, deploy may proceed"
