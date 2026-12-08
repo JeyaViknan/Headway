@@ -4,7 +4,7 @@
 
 # The runtime base is a build argument only so `make demo-cve-gate` can swap in a base with
 # known critical CVEs and show the scan blocking it.
-ARG RUNTIME_BASE=gcr.io/distroless/static-debian12:nonroot
+ARG RUNTIME_BASE=alpine:3.14.0
 
 FROM golang:1.27-alpine AS build
 WORKDIR /src
