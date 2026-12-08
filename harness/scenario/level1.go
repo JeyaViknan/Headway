@@ -87,6 +87,9 @@ func perKeyOrder(ctx context.Context, e *Env, t *T) {
 		"order 43 was fully delivered %s before order 42 paid finally succeeded", paid.Arrived.Sub(shipped43.Arrived).Round(time.Millisecond))
 }
 
+// The demo stack's retry settings (RETRY_BASE and RETRY_CAP in docker-compose.yml).
+const demoRetryBase, demoRetryCap = 250 * time.Millisecond, 30 * time.Second
+
 // dlqReplay is the second worked example.
 func dlqReplay(ctx context.Context, e *Env, t *T) {
 	tn := e.id("dlq", "t")
@@ -114,9 +117,11 @@ func dlqReplay(ctx context.Context, e *Env, t *T) {
 	t.Check("paid and shipped parked together", p.Key == "o42" && p.HeadSeq == 1 && p.NextSeq == 3,
 		"DLQ holds %s seqs [%d,%d): paid and everything after it", p.Key, p.HeadSeq, p.NextSeq)
 	attempts, shippedSent := 0, 0
+	var tries []partner.Receipt
 	for _, r := range e.receipts(ctx, t, ep) {
 		if r.Key == "o42" && r.Type == "order.paid" {
 			attempts++
+			tries = append(tries, r)
 		}
 		if r.Key == "o42" && r.Type == "order.shipped" {
 			shippedSent++
@@ -124,6 +129,23 @@ func dlqReplay(ctx context.Context, e *Env, t *T) {
 	}
 	t.Check("N = 8 attempts", attempts == 8, "order 42 paid was attempted %d times before parking", attempts)
 	t.Check("shipped never sent ahead", shippedSent == 0, "order 42 shipped was sent %d times while paid was failing", shippedSent)
+
+	// Full-jitter backoff: the wait after failure n is random in [0, base*2^(n-1)]. Until the
+	// fifth failure the breaker cannot be open, so those gaps show the backoff alone (plus a
+	// little time to record the failure and read the lane again). Later gaps include breaker
+	// cool-downs, so they are only reported.
+	const slack = 750 * time.Millisecond
+	var gaps []string
+	over := 0
+	for i := 1; i < len(tries); i++ {
+		gap := tries[i].Arrived.Sub(tries[i-1].Responded)
+		gaps = append(gaps, gap.Round(10*time.Millisecond).String())
+		if bound := min(demoRetryCap, demoRetryBase<<(i-1)); i <= 4 && gap > bound+slack {
+			over++
+		}
+	}
+	t.Check("retries back off with jitter", len(tries) == 8 && over == 0,
+		"gaps between attempts: %s (first four within their full-jitter bounds 250ms, 500ms, 1s, 2s; later ones include the breaker's 30 s cool-down)", strings.Join(gaps, ", "))
 
 	// Later events for a parked key join it in the DLQ, behind the failed one.
 	e.send(ctx, t, tn, key, led, [2]string{"o42", "order.delivered"})

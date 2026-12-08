@@ -109,7 +109,9 @@ key exactly where it stopped.
 CI (`.github/workflows/ci.yml`) runs lint, race and integration tests, govulncheck, an image
 build with an SBOM and a Trivy scan that fails on any fixable critical CVE, and the harness
 (Level 1, a rolling deploy and a `kill -9`). The deploy job, which publishes the image, needs all
-of them. To watch the CVE gate block a bad image locally:
+of them. Two branches keep red runs as evidence: `demo/failing-test` (a failing test: deploy
+skipped) and `demo/vulnerable-base` (the image built on `alpine:3.14.0`: the scan fails, deploy
+skipped). To watch the CVE gate block a bad image locally:
 
 ```bash
 make demo-cve-gate
