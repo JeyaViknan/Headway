@@ -23,7 +23,7 @@ document covers the decisions and their trade-offs; mechanics and parameters are
 ## 3. Components
 
 ```mermaid
-flowchart LR
+flowchart TB
     prod([producers]) -- "POST /v1/events" --> api["api<br/>ingest, admin, why"]
     api -- "one transaction:<br/>event + lanes + deliveries" --> pg[("Postgres<br/>store and broker")]
     pg <-- "lease, poll ready lanes,<br/>fenced acks" --> w1["worker-1"]

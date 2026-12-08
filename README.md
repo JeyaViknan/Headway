@@ -98,7 +98,7 @@ It ends with `L1 33/33 checks passed` and `RESULT: ALL CHECKS PASSED`.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     prod([producers]) -- "POST /v1/events" --> api["api<br/>ingest, admin, why"]
     api -- "one transaction:<br/>event + lanes + deliveries" --> pg[("Postgres<br/>store and broker")]
     pg <-- "lease, poll ready lanes,<br/>fenced acks" --> w1["worker-1"]
