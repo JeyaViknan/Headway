@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -151,5 +152,42 @@ func TestRestoreHonoursThePreviousOwner(t *testing.T) {
 	g2.restore(nil, circuitOpen, &open)
 	if ok, hold, _ := g2.allow(t0.Add(5 * time.Second)); ok || hold != holdCircuitOpen {
 		t.Fatalf("restored circuit ignored: %s", hold)
+	}
+}
+
+// Property: whatever the request pattern, the bucket never lets through more than
+// burst + rate*w requests in any window of length w, and it does not starve a caller that asks
+// for less than the rate.
+func TestTokenBucketPropertyNeverExceedsRate(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for trial := range 200 {
+		rate := float64(1 + r.IntN(200))
+		burst := 1 + r.IntN(50)
+		g := newGate(rate, burst, 1000, 10*time.Second, 30*time.Second, t0)
+		var sent []time.Time
+		now := t0
+		for range 3000 {
+			now = now.Add(time.Duration(r.IntN(int(3 * time.Second / time.Duration(rate)))))
+			if ok, _, _ := g.allow(now); ok {
+				g.take(now)
+				sent = append(sent, now)
+			}
+		}
+		for _, w := range []time.Duration{100 * time.Millisecond, time.Second, 5 * time.Second} {
+			limit := float64(burst) + rate*w.Seconds()
+			j := 0
+			for i := range sent {
+				for sent[i].Sub(sent[j]) > w {
+					j++
+				}
+				if n := float64(i - j + 1); n > limit+1e-9 {
+					t.Fatalf("trial %d: rate %.0f burst %d: %0.f requests within %s (limit %.1f)", trial, rate, burst, n, w, limit)
+				}
+			}
+		}
+		// Liveness: callers arrive at about two thirds of the rate on average, so most get through.
+		if span := now.Sub(t0).Seconds(); float64(len(sent)) < 0.5*min(3000, rate*span) {
+			t.Fatalf("trial %d: only %d of 3000 sent over %.1fs at rate %.0f", trial, len(sent), span, rate)
+		}
 	}
 }
